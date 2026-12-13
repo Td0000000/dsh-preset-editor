@@ -9,6 +9,7 @@ import test from "node:test";
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-preset-editor-integrity-"));
 process.env.DSH_HOME = tmpHome;
 const core = await import("../lib/core.js");
+const tools = await import("../lib/tools.js");
 
 function storeFile() {
   return path.join(tmpHome, "preset-editor.json");
@@ -109,11 +110,41 @@ test("savePreset：默认拒绝用已存在的 ID 覆盖", async () => {
   await assert.rejects(core.savePreset(preset("spider", "冒名者")), /已存在/);
   assert.equal(core.loadPresetsDoc().presets.spider.name, "原版", "旧预设必须完好");
 
-  // 官方内置 ID 同样被占用，不能悄悄创建同 ID 自定义预设
+  // 官方内置 ID 同样被占用，不能悄悄创建同 ID 自定义预设（含 0.3.x 的 chat）
   await assert.rejects(
     core.savePreset(preset("minimal")),
     /已被占用|冲突/,
   );
+  await assert.rejects(
+    core.savePreset(preset("chat")),
+    /已被占用|冲突/,
+  );
+});
+
+test("0.3.x 工具行与 normalizePreset：保留 tool-cordis 并按 env 开关；对齐 tool-fs / subagent-control / tool-document", () => {
+  const norm = core.normalizePreset({
+    ...preset("with-tools"),
+    enabledTools: ["time-context", "tool-cordis", "tool-fs", "tool-subagent", "tool-document"],
+  });
+  assert.ok(norm.enabledTools.includes("tool-cordis"), "不应再静默剥离 tool-cordis");
+
+  const rowsNoInspect = tools.buildToolRows(norm.enabledTools, { profileContext: true, cordisInspect: false });
+  const cordisRowOff = rowsNoInspect.find((r) => r.id === "tool-cordis");
+  assert.equal(cordisRowOff?.disabled, true);
+
+  const rowsWithInspect = tools.buildToolRows(norm.enabledTools, { profileContext: true, cordisInspect: true });
+  const cordisRowOn = rowsWithInspect.find((r) => r.id === "tool-cordis");
+  assert.equal(cordisRowOn?.disabled, false);
+
+  const fsRow = rowsWithInspect.find((r) => r.id === "tool-fs");
+  assert.equal(fsRow?.config, undefined, "tool-fs 不再强制 applyPatch: false");
+
+  const docRow = rowsWithInspect.find((r) => r.id === "tool-document");
+  assert.equal(docRow?.name, "@deepseek-ai/dsh-tool-document");
+
+  const delegation = rowsWithInspect.find((r) => r.id === "delegation");
+  const subCtrl = delegation?.config?.find((r) => r.id === "tool-subagent-control");
+  assert.deepEqual(subCtrl?.config, { interrupt: false });
 });
 
 test("savePreset：overwrite 显式覆盖、rename 自动另存", async () => {
@@ -198,6 +229,45 @@ test("损坏的存储文件：写操作拒绝执行且不改写原文件", async
   await assert.rejects(core.deletePreset("spider"), /无法解析/);
   await assert.rejects(core.savePreset(preset("spider")), /无法解析/);
   assert.equal(fs.readFileSync(storeFile(), "utf8"), "{oops");
+});
+
+test("findUnsupportedTemplateVariables 与 assertSupportedTemplateVariables：与 dsh-system-prompt 解析规则一致", async () => {
+  assert.deepEqual(
+    core.findUnsupportedTemplateVariables("model={{model}}, provider={{provider}}"),
+    [],
+  );
+  // 孤立 {{ 且后续没有 }} 时，DSH 按普通字面文本保留
+  assert.deepEqual(
+    core.findUnsupportedTemplateVariables("prefix {{ literal text without closing"),
+    [],
+  );
+  // 未知变量、空括号、大写、空格
+  assert.deepEqual(
+    core.findUnsupportedTemplateVariables("{{cwd}} {{}} {{Model}} {{ model }}"),
+    ["{{cwd}}", "{{}}", "{{Model}}", "{{ model }}"],
+  );
+  // 嵌套花括号（DSH runtime 会报 malformed prompt variable reference）
+  assert.deepEqual(
+    core.findUnsupportedTemplateVariables("a {{foo {bar}}} b {{a{{b}}}} c {{a {b} {{model}}"),
+    ["{{foo {bar}}", "{{a{{b}}", "{{a {b} {{model}}"],
+  );
+
+  await assert.rejects(
+    core.savePreset({
+      ...preset("bad-tpl"),
+      entries: [{ id: "e-1", role: "system", text: "hi {{foo {bar}}}", enabled: true }],
+    }),
+    /不支持的模板变量/,
+  );
+
+  // 允许合法变量与孤立 {{
+  await core.savePreset({
+    ...preset("good-tpl"),
+    entries: [
+      { id: "e-1", role: "system", text: "on {{provider}}/{{model}} literal {{ end", enabled: true },
+    ],
+  });
+  assert.ok(core.loadPresetsDoc().presets["good-tpl"]);
 });
 
 test.after(() => {

@@ -16,12 +16,13 @@ const pkgJson = JSON.parse(fs.readFileSync(path.join(repo, "package.json"), "utf
 const version = pkgJson.version;
 const out = path.join(repo, `dsh-preset-editor-${version}.tgz`);
 
-// package.json 的 files 字段就是打包清单，按它收集，避免漏文件。
-const entries = Array.isArray(pkgJson.files) ? pkgJson.files : [];
-if (entries.length === 0) {
+// package.json 的 files 字段就是打包清单，按它收集，并像 npm pack 一样始终附带 package.json。
+const fileEntries = Array.isArray(pkgJson.files) ? pkgJson.files : [];
+if (fileEntries.length === 0) {
   console.error("package.json 缺少 files 字段，无法确定打包内容");
   process.exit(1);
 }
+const entries = Array.from(new Set(["package.json", ...fileEntries]));
 
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-pe-pack-"));
 const pkgDir = path.join(stage, "package");
@@ -43,10 +44,14 @@ fs.rmSync(stage, { recursive: true, force: true });
 const stat = fs.statSync(out);
 console.log(`已生成 ${out} (${stat.size} bytes)`);
 
-// 自检：顶层必须是 package/
+// 自检：顶层必须是 package/ 且包含 package/package.json
 const listing = execFileSync("tar", ["-tzf", out], { encoding: "utf8" }).trim().split(/\r?\n/);
 if (!listing[0].startsWith("package/")) {
   console.error("打包结构错误：顶层不是 package/，安装后 lib/ 会丢失");
   process.exit(1);
 }
-console.log("结构自检通过：顶层 package/");
+if (!listing.includes("package/package.json")) {
+  console.error("打包结构错误：缺少 package/package.json，pnpm 安装后无法识别包名与 dsh 清单");
+  process.exit(1);
+}
+console.log("结构自检通过：顶层 package/ 且包含 package/package.json");

@@ -1,5 +1,5 @@
 // dsh-preset-editor 前端 UI 客户端插件
-// 无需编译构建，纯原生 React + CSS 变量实现，原生适配 DSH 主题
+// 无需编译构建，纯原生 React + DSH CSS 变量实现，原生适配 DSH 浅色 / 深色主题
 
 window.__ModuleLoader__.load({
   id: "dsh-preset-editor",
@@ -10,7 +10,7 @@ window.__ModuleLoader__.load({
 
     const react = require("react");
     const h = react.createElement;
-    const { useState, useEffect, useCallback, useRef } = react;
+    const { useState, useEffect, useCallback, useMemo, useRef } = react;
 
     const name = "dsh-preset-editor";
     const inject = ["slots"];
@@ -19,237 +19,692 @@ window.__ModuleLoader__.load({
     // 可选：官方 uiWorkspace 服务（原生目录选择器）。桌面端存在，纯库环境可能没有。
     let directoryPicker = null;
 
-    // 样式规范与主题变量
-    const THEME = {
-      ink: "var(--dsw-alias-label-primary, #e5e7eb)",
-      muted: "var(--dsw-alias-label-tertiary, #9ca3af)",
-      dim: "var(--dsw-alias-label-dimmed, #6b7280)",
-      border: "var(--dsw-alias-border-l2, rgba(128,128,128,.22))",
-      borderLight: "var(--dsw-alias-border-l1, rgba(128,128,128,.12))",
-      panel: "var(--dsw-alias-bg-layer-3, rgba(255,255,255,.035))",
-      panelHover: "var(--dsw-alias-bg-layer-2, rgba(255,255,255,.065))",
-      panelActive: "var(--dsw-alias-bg-layer-1, rgba(255,255,255,.095))",
-      accent: "var(--dsw-alias-brand-primary, #3b82f6)",
-      // 注意：--dsw-alias-brand-primary 是「反色前景色」（浅色主题近黑、深色主题近白），
-      // 只能用于文字/描边，绝不能当填充色配白字，否则深色主题下就是白底白字。
-      // 填充按钮必须用官方对照填充 + 反色文字这对 token。
-      accentFill: "var(--dsw-alias-button-primary-fill, #3b82f6)",
-      onAccentFill: "var(--dsw-alias-label-primary-inverted, #ffffff)",
-      danger: "var(--dsw-alias-state-error-primary, #ef4444)",
-      dangerBg: "rgba(239, 68, 68, 0.12)",
-      warning: "var(--dsw-alias-state-warn-primary, #f59e0b)",
-      warningBg: "rgba(245, 158, 11, 0.12)",
-      success: "var(--dsw-alias-state-success-primary, #10b981)",
-      successBg: "rgba(16, 185, 129, 0.12)",
-      roleSys: "#3b82f6",
-      roleUser: "#10b981",
-      roleAssistant: "#8b5cf6",
+    const STYLE_ID = "dsh-pe-styles";
+    const SCOPED_CSS = `
+.dsh-pe {
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  color: var(--dsw-alias-label-primary, #e5e7eb);
+  font-family: inherit;
+  padding: 4px 0 36px;
+  box-sizing: border-box;
+  --dsh-pe-ink: var(--dsw-alias-label-primary, #e5e7eb);
+  --dsh-pe-muted: var(--dsw-alias-label-secondary, var(--dsw-alias-label-tertiary, #9ca3af));
+  --dsh-pe-dim: var(--dsw-alias-label-dimmed, var(--dsw-alias-label-caption, #6b7280));
+  --dsh-pe-card-bg: var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.06)));
+  --dsh-pe-card-stroke: var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2, rgba(128,128,128,0.22)));
+  --dsh-pe-platform: var(--dsw-alias-bg-module-platform, var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.08)));
+  --dsh-pe-layer-1: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.12));
+  --dsh-pe-layer-2: var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.07));
+  --dsh-pe-layer-3: var(--dsw-alias-bg-layer-3, rgba(128,128,128,0.04));
+  --dsh-pe-hover: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.1));
+  --dsh-pe-border: var(--dsw-alias-border-l3, rgba(128,128,128,0.26));
+  --dsh-pe-border-soft: var(--dsw-alias-border-l2, rgba(128,128,128,0.16));
+  --dsh-pe-primary-fill: var(--dsw-alias-button-primary-fill, #2563eb);
+  --dsh-pe-primary-hover: var(--dsw-alias-button-primary-hover, #1d4ed8);
+  --dsh-pe-on-primary: var(--dsw-alias-label-primary-inverted, #ffffff);
+  --dsh-pe-info: var(--dsw-alias-state-business-primary, #3b82f6);
+  --dsh-pe-success: var(--dsw-alias-state-success-primary, #10b981);
+  --dsh-pe-warn: var(--dsw-alias-state-warn-primary, #f59e0b);
+  --dsh-pe-warn-label: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warn-primary, #d97706));
+  --dsh-pe-danger: var(--dsw-alias-state-error-primary, #ef4444);
+  --dsh-pe-assistant: #8b5cf6;
+  --dsh-pe-code: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}
+.dsh-pe *, .dsh-pe *::before, .dsh-pe *::after { box-sizing: border-box; }
+.dsh-pe-mono { font-family: var(--dsh-pe-code); }
+
+/* 顶部标题栏 */
+.dsh-pe-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dsh-pe-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--dsh-pe-ink);
+  line-height: 1.25;
+}
+.dsh-pe-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--dsh-pe-muted);
+  line-height: 1.5;
+}
+.dsh-pe-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Segmented Tabs (DSH 原生分段导航风格) */
+.dsh-pe-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--dsh-pe-border-soft);
+}
+.dsh-pe-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--dsw-radius-lg, 10px);
+  background: var(--dsh-pe-platform);
+  border: 1px solid var(--dsh-pe-border-soft);
+}
+.dsh-pe-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dsh-pe-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: calc(var(--dsw-radius-lg, 10px) - 2px);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.dsh-pe-tab:hover {
+  color: var(--dsh-pe-ink);
+}
+.dsh-pe-tab.is-active {
+  background: var(--dsh-pe-layer-3);
+  color: var(--dsh-pe-ink);
+  font-weight: 600;
+  border-color: var(--dsh-pe-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.dsh-pe-tab-count {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--dsh-pe-hover);
+  color: var(--dsh-pe-muted);
+}
+.dsh-pe-tab.is-active .dsh-pe-tab-count {
+  color: var(--dsh-pe-ink);
+}
+.dsh-pe-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.dsh-pe-dot.is-on { background: var(--dsh-pe-success); }
+.dsh-pe-dot.is-off { background: var(--dsh-pe-dim); opacity: 0.6; }
+.dsh-pe-dot.is-warn { background: var(--dsh-pe-warn); }
+
+/* 按钮体系 */
+.dsh-pe-btn {
+  appearance: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 8px 14px;
+  border-radius: var(--dsw-radius-md, 8px);
+  border: 1px solid var(--dsh-pe-border);
+  background: var(--dsh-pe-card-bg);
+  color: var(--dsh-pe-ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+.dsh-pe-btn:hover:not(:disabled) {
+  background: var(--dsh-pe-hover);
+  border-color: var(--dsw-alias-border-l4, var(--dsh-pe-border));
+}
+.dsh-pe-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.dsh-pe-btn-primary {
+  background: var(--dsh-pe-primary-fill);
+  border-color: transparent;
+  color: var(--dsh-pe-on-primary);
+  font-weight: 600;
+}
+.dsh-pe-btn-primary:hover:not(:disabled) {
+  background: var(--dsh-pe-primary-hover);
+  border-color: transparent;
+}
+.dsh-pe-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--dsh-pe-muted);
+}
+.dsh-pe-btn-ghost:hover:not(:disabled) {
+  background: var(--dsh-pe-hover);
+  border-color: transparent;
+  color: var(--dsh-pe-ink);
+}
+.dsh-pe-btn-danger {
+  border-color: color-mix(in srgb, var(--dsh-pe-danger) 42%, transparent);
+  background: color-mix(in srgb, var(--dsh-pe-danger) 11%, transparent);
+  color: var(--dsh-pe-danger);
+}
+.dsh-pe-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsh-pe-danger) 18%, transparent);
+  border-color: color-mix(in srgb, var(--dsh-pe-danger) 60%, transparent);
+}
+.dsh-pe-btn-danger-text {
+  color: var(--dsh-pe-danger);
+}
+.dsh-pe-btn-danger-text:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsh-pe-danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--dsh-pe-danger) 35%, transparent);
+  color: var(--dsh-pe-danger);
+}
+.dsh-pe-btn-sm {
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: var(--dsw-radius-sm, 6px);
+}
+.dsh-pe-btn-xs {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  border-radius: var(--dsw-radius-sm, 6px);
+}
+.dsh-pe-btn-dashed {
+  border-style: dashed;
+  background: transparent;
+  color: var(--dsh-pe-muted);
+}
+.dsh-pe-btn-dashed:hover:not(:disabled) {
+  color: var(--dsh-pe-ink);
+  border-color: var(--dsh-pe-info);
+}
+
+/* 卡片与表单控件 */
+.dsh-pe-card {
+  background: var(--dsh-pe-card-bg);
+  border: 1px solid var(--dsh-pe-card-stroke);
+  border-radius: var(--dsw-radius-xl, 12px);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dsh-pe-preset-card {
+  background: var(--dsh-pe-card-bg);
+  border: 1px solid var(--dsh-pe-card-stroke);
+  border-radius: var(--dsw-radius-xl, 12px);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+.dsh-pe-preset-card:hover {
+  border-color: var(--dsw-alias-border-selected, var(--dsh-pe-info));
+  background: var(--dsh-pe-hover);
+}
+.dsh-pe-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 12px;
+}
+.dsh-pe-section-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--dsh-pe-ink);
+}
+.dsh-pe-section-sub {
+  font-size: 12px;
+  color: var(--dsh-pe-muted);
+  line-height: 1.5;
+}
+.dsh-pe-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsh-pe-muted);
+  margin-bottom: 5px;
+}
+.dsh-pe-input, .dsh-pe-select, .dsh-pe-textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--dsh-pe-ink);
+  background: var(--dsh-pe-layer-2);
+  border: 1px solid var(--dsh-pe-border);
+  border-radius: var(--dsw-radius-md, 8px);
+  padding: 8px 11px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.dsh-pe-input:hover:not(:disabled),
+.dsh-pe-select:hover:not(:disabled),
+.dsh-pe-textarea:hover:not(:disabled) {
+  border-color: var(--dsw-alias-border-l4, var(--dsh-pe-border));
+}
+.dsh-pe-input:focus,
+.dsh-pe-select:focus,
+.dsh-pe-textarea:focus {
+  border-color: var(--dsh-pe-info);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsh-pe-info) 20%, transparent);
+}
+.dsh-pe-input:disabled,
+.dsh-pe-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.dsh-pe-select {
+  cursor: pointer;
+}
+.dsh-pe-textarea {
+  min-height: 112px;
+  font-family: var(--dsh-pe-code);
+  font-size: 12.5px;
+  line-height: 1.62;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+/* 徽章与状态条 */
+.dsh-pe-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  background: var(--dsh-pe-hover);
+  color: var(--dsh-pe-muted);
+}
+.dsh-pe-pill-info {
+  background: color-mix(in srgb, var(--dsh-pe-info) 13%, transparent);
+  color: var(--dsh-pe-info);
+}
+.dsh-pe-pill-success {
+  background: color-mix(in srgb, var(--dsh-pe-success) 13%, transparent);
+  color: var(--dsh-pe-success);
+}
+.dsh-pe-pill-warn {
+  background: color-mix(in srgb, var(--dsh-pe-warn) 14%, transparent);
+  color: var(--dsh-pe-warn-label);
+}
+.dsh-pe-pill-danger {
+  background: color-mix(in srgb, var(--dsh-pe-danger) 13%, transparent);
+  color: var(--dsh-pe-danger);
+}
+.dsh-pe-pill-assistant {
+  background: color-mix(in srgb, var(--dsh-pe-assistant) 14%, transparent);
+  color: var(--dsh-pe-assistant);
+}
+.dsh-pe-code-pill {
+  font-family: var(--dsh-pe-code);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: var(--dsw-radius-xs, 4px);
+  background: var(--dsh-pe-platform);
+  border: 1px solid var(--dsh-pe-border-soft);
+  color: var(--dsh-pe-muted);
+  word-break: break-all;
+}
+
+/* 提示横幅 */
+.dsh-pe-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: var(--dsw-radius-md, 8px);
+  font-size: 12.5px;
+  line-height: 1.55;
+  border: 1px solid var(--dsh-pe-border-soft);
+  background: var(--dsh-pe-platform);
+  color: var(--dsh-pe-ink);
+}
+.dsh-pe-banner-info {
+  border-color: color-mix(in srgb, var(--dsh-pe-info) 32%, transparent);
+  background: color-mix(in srgb, var(--dsh-pe-info) 9%, transparent);
+}
+.dsh-pe-banner-ok {
+  border-color: color-mix(in srgb, var(--dsh-pe-success) 36%, transparent);
+  background: color-mix(in srgb, var(--dsh-pe-success) 10%, transparent);
+  color: var(--dsh-pe-success);
+}
+.dsh-pe-banner-warn {
+  border-color: color-mix(in srgb, var(--dsh-pe-warn) 38%, transparent);
+  background: color-mix(in srgb, var(--dsh-pe-warn) 10%, transparent);
+  color: var(--dsh-pe-warn-label);
+}
+.dsh-pe-banner-error {
+  border-color: color-mix(in srgb, var(--dsh-pe-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--dsh-pe-danger) 11%, transparent);
+  color: var(--dsh-pe-danger);
+}
+
+/* DSH 原生胶囊开关 */
+.dsh-pe-switch-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+.dsh-pe-switch-wrap.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.dsh-pe-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  padding: 0;
+  background: var(--dsh-pe-border);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease;
+}
+.dsh-pe-switch:disabled {
+  cursor: not-allowed;
+}
+.dsh-pe-switch.is-checked {
+  background: var(--dsh-pe-primary-fill);
+}
+.dsh-pe-switch-thumb {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--dsh-pe-on-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.16s ease;
+}
+.dsh-pe-switch.is-checked .dsh-pe-switch-thumb {
+  transform: translateX(16px);
+}
+
+/* 消息条目块 */
+.dsh-pe-entry {
+  background: var(--dsh-pe-card-bg);
+  border: 1px solid var(--dsh-pe-card-stroke);
+  border-left-width: 3px;
+  border-radius: var(--dsw-radius-xl, 12px);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+.dsh-pe-entry.is-system { border-left-color: var(--dsh-pe-info); }
+.dsh-pe-entry.is-user { border-left-color: var(--dsh-pe-success); }
+.dsh-pe-entry.is-assistant { border-left-color: var(--dsh-pe-assistant); }
+.dsh-pe-entry.is-disabled { opacity: 0.58; }
+
+.dsh-pe-chip-btn {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--dsh-pe-info) 32%, transparent);
+  background: color-mix(in srgb, var(--dsh-pe-info) 9%, transparent);
+  color: var(--dsh-pe-info);
+  font-family: var(--dsh-pe-code);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--dsw-radius-sm, 6px);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.dsh-pe-chip-btn:hover {
+  background: color-mix(in srgb, var(--dsh-pe-info) 18%, transparent);
+}
+
+/* 弹窗 */
+.dsh-pe-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.58));
+  backdrop-filter: var(--dsw-mask-blur, blur(4px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 20px;
+}
+.dsh-pe-modal {
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-overlay, #1b1d22));
+  border: 1px solid var(--dsh-pe-border);
+  border-radius: var(--dsw-radius-panel, 16px);
+  width: 100%;
+  max-width: 720px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--dsw-elevation-prominent, 0 22px 48px rgba(0, 0, 0, 0.45));
+  overflow: hidden;
+  color: var(--dsh-pe-ink);
+}
+.dsh-pe-modal-head {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--dsh-pe-border-soft);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.dsh-pe-modal-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dsh-pe-modal-foot {
+  padding: 12px 20px;
+  border-top: 1px solid var(--dsh-pe-border-soft);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: var(--dsh-pe-platform);
+}
+.dsh-pe-tool-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-md, 8px);
+  border: 1px solid var(--dsh-pe-border-soft);
+  background: var(--dsh-pe-card-bg);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.dsh-pe-tool-item:hover {
+  background: var(--dsh-pe-hover);
+}
+.dsh-pe-tool-item.is-checked {
+  border-color: var(--dsh-pe-info);
+  background: color-mix(in srgb, var(--dsh-pe-info) 9%, transparent);
+}
+.dsh-pe-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.dsh-pe-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 42px 24px;
+  gap: 10px;
+}
+.dsh-pe-empty-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--dsh-pe-platform);
+  border: 1px solid var(--dsh-pe-border-soft);
+  color: var(--dsh-pe-muted);
+  margin-bottom: 4px;
+}
+`;
+
+    // 内联 SVG 图标集（避免 emoji 在不同平台渲染杂乱）
+    const ICON_PATHS = {
+      plus: ["M12 5v14", "M5 12h14"],
+      upload: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M17 8l-5-5-5 5", "M12 3v12"],
+      download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+      info: ["M12 16v-4", "M12 8h.01", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z"],
+      alert: ["M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z", "M12 9v4", "M12 17h.01"],
+      check: ["M20 6L9 17l-5-5"],
+      close: ["M18 6L6 18", "M6 6l12 12"],
+      back: ["M19 12H5", "M12 19l-7-7 7-7"],
+      wrench: ["M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"],
+      cpu: ["M4 4h16v16H4z", "M9 9h6v6H9z", "M9 1v3", "M15 1v3", "M9 20v3", "M15 20v3", "M20 9h3", "M20 14h3", "M1 9h3", "M1 14h3"],
+      folder: ["M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"],
+      refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0 1 14.85-3.36L23 10", "M1 14l4.64 4.36A9 9 0 0 0 20.49 15"],
+      trash: ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"],
+      edit: ["M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7", "M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"],
+      up: ["M18 15l-6-6-6 6"],
+      down: ["M6 9l6 6 6-6"],
+      search: ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "M21 21l-4.35-4.35"],
+      layers: ["M12 2L2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5"],
     };
 
-    const S = {
-      container: {
-        width: "100%",
-        maxWidth: "960px",
-        display: "flex",
-        flexDirection: "column",
-        gap: "20px",
-        color: THEME.ink,
-        fontFamily: "inherit",
-        padding: "4px 0 32px",
-      },
-      header: {
-        display: "flex",
-        flexDirection: "column",
-        gap: "6px",
-      },
-      title: {
-        margin: 0,
-        fontSize: "24px",
-        fontWeight: 700,
-        letterSpacing: "-0.02em",
-        color: THEME.ink,
-      },
-      subtitle: {
-        margin: 0,
-        fontSize: "13px",
-        color: THEME.muted,
-        lineHeight: 1.5,
-      },
-      divider: {
-        height: "1px",
-        background: THEME.border,
-        border: "none",
-        margin: "6px 0 4px",
-      },
-      navBar: {
-        display: "flex",
-        alignItems: "center",
-        gap: "10px",
-        flexWrap: "wrap",
-      },
-      navButton: (active) => ({
-        padding: "8px 18px",
-        borderRadius: "8px",
-        border: "1px solid " + (active ? THEME.accentFill : THEME.border),
-        background: active ? THEME.accentFill : THEME.panel,
-        color: active ? THEME.onAccentFill : THEME.ink,
-        fontSize: "13px",
-        fontWeight: active ? 600 : 500,
-        cursor: "pointer",
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "6px",
-        transition: "all 0.15s ease",
-      }),
-      btnPrimary: {
-        padding: "8px 18px",
-        borderRadius: "8px",
-        border: "1px solid transparent",
-        background: THEME.accentFill,
-        color: THEME.onAccentFill,
-        fontSize: "13px",
-        fontWeight: 600,
-        cursor: "pointer",
-        transition: "background 0.15s",
-      },
-      btnSecondary: {
-        padding: "8px 16px",
-        borderRadius: "8px",
-        border: "1px solid " + THEME.border,
-        background: THEME.panel,
-        color: THEME.ink,
-        fontSize: "13px",
-        fontWeight: 500,
-        cursor: "pointer",
-        transition: "all 0.15s",
-      },
-      btnDanger: {
-        padding: "8px 16px",
-        borderRadius: "8px",
-        border: "1px solid rgba(239, 68, 68, 0.4)",
-        background: THEME.dangerBg,
-        color: THEME.danger,
-        fontSize: "13px",
-        fontWeight: 500,
-        cursor: "pointer",
-      },
-      btnTools: {
-        padding: "7px 14px",
-        borderRadius: "8px",
-        border: "1px solid " + THEME.accent,
-        background: "rgba(59, 130, 246, 0.12)",
-        color: THEME.accent,
-        fontSize: "12px",
-        fontWeight: 600,
-        cursor: "pointer",
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "6px",
-      },
-      card: {
-        background: THEME.panel,
-        border: "1px solid " + THEME.border,
-        borderRadius: "12px",
-        padding: "18px",
-        display: "flex",
-        flexDirection: "column",
-        gap: "14px",
-        transition: "border-color 0.2s, box-shadow 0.2s",
-      },
-      presetCard: {
-        background: THEME.panel,
-        border: "1px solid " + THEME.border,
-        borderRadius: "12px",
-        padding: "16px 18px",
-        display: "flex",
-        flexDirection: "column",
-        gap: "12px",
-        cursor: "pointer",
-        transition: "all 0.2s ease",
-      },
-      input: {
-        width: "100%",
-        padding: "9px 12px",
-        fontSize: "13px",
-        background: "var(--dsw-alias-bg-layer-2, rgba(255,255,255,.05))",
-        color: THEME.ink,
-        border: "1px solid " + THEME.border,
-        borderRadius: "8px",
-        outline: "none",
-        boxSizing: "border-box",
-      },
-      textarea: {
-        width: "100%",
-        minHeight: "110px",
-        padding: "12px",
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-        fontSize: "12.5px",
-        lineHeight: 1.6,
-        background: "var(--dsw-alias-bg-layer-2, rgba(255,255,255,.04))",
-        color: THEME.ink,
-        border: "1px solid " + THEME.border,
-        borderRadius: "8px",
-        outline: "none",
-        resize: "vertical",
-        boxSizing: "border-box",
-      },
-      badge: (bg, color) => ({
-        display: "inline-flex",
-        alignItems: "center",
-        padding: "2px 8px",
-        borderRadius: "999px",
-        fontSize: "11px",
-        fontWeight: 600,
-        background: bg,
-        color: color,
-        letterSpacing: "0.02em",
-      }),
-      modalOverlay: {
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: "rgba(0, 0, 0, 0.65)",
-        backdropFilter: "blur(3px)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 9999,
-        padding: "20px",
-      },
-      modalContent: {
-        background: "var(--dsw-alias-bg-overlay, #18191d)",
-        border: "1px solid " + THEME.border,
-        borderRadius: "14px",
-        width: "100%",
-        maxWidth: "680px",
-        maxHeight: "85vh",
-        display: "flex",
-        flexDirection: "column",
-        boxShadow: "0 20px 40px rgba(0,0,0,0.5)",
-        overflow: "hidden",
-      },
-      warningBanner: {
-        padding: "10px 14px",
-        borderRadius: "8px",
-        background: THEME.warningBg,
-        border: "1px solid rgba(245, 158, 11, 0.35)",
-        color: THEME.warning,
-        fontSize: "12px",
-        lineHeight: 1.5,
-        display: "flex",
-        alignItems: "center",
-        gap: "8px",
-      },
-    };
+    function Icon({ name: iconName, size = 14 }) {
+      const paths = ICON_PATHS[iconName] || [];
+      return h("svg", {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.9,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true",
+        style: { flexShrink: 0, display: "inline-block" },
+      }, paths.map((d, i) => h("path", { key: i, d })));
+    }
 
-    // 正常开发的三个英文标准字段名（不带括号）
+    function CapsuleSwitch({ checked, onChange, disabled, label, title }) {
+      return h("span", {
+        className: "dsh-pe-switch-wrap" + (disabled ? " is-disabled" : ""),
+        title,
+        onClick: (e) => {
+          if (disabled) return;
+          e.stopPropagation();
+          onChange(!checked);
+        },
+      },
+        h("button", {
+          type: "button",
+          role: "switch",
+          "aria-checked": Boolean(checked),
+          disabled: Boolean(disabled),
+          className: "dsh-pe-switch" + (checked ? " is-checked" : ""),
+          onClick: (e) => {
+            e.stopPropagation();
+            if (!disabled) onChange(!checked);
+          },
+        }, h("span", { className: "dsh-pe-switch-thumb" })),
+        label ? h("span", { style: { fontSize: "12px", color: checked ? "var(--dsh-pe-ink)" : "var(--dsh-pe-muted)" } }, label) : null,
+      );
+    }
+
+    // 与后端 lib/core.js 以及 DSH dsh-system-prompt interpolate() 完全对齐的模板变量校验器
+    const TEMPLATE_VAR_NAME_RE = /^[a-z][a-z0-9_]*$/;
+    const TEMPLATE_GROUP_AT_RE = /^\{\{([^{}]*)\}\}/;
+    const SUPPORTED_VARS = ["model", "provider"];
+
+    function findUnsupportedTemplateVariables(text) {
+      const found = new Set();
+      if (typeof text !== "string" || text.length === 0) return [];
+      let last = 0;
+      for (let open = text.indexOf("{{"); open >= 0; open = text.indexOf("{{", last)) {
+        const match = TEMPLATE_GROUP_AT_RE.exec(text.slice(open));
+        if (match === null) {
+          const close = text.indexOf("}}", open + 2);
+          if (close >= 0) {
+            found.add(text.slice(open, close + 2));
+            last = close + 2;
+            continue;
+          }
+          break;
+        }
+        const raw = String(match[1] ?? "");
+        if (!TEMPLATE_VAR_NAME_RE.test(raw) || !SUPPORTED_VARS.includes(raw)) {
+          found.add(match[0]);
+        }
+        last = open + match[0].length;
+      }
+      return Array.from(found);
+    }
+
     const ROLE_OPTIONS = [
-      { key: "system", label: "system", color: THEME.roleSys },
-      { key: "user", label: "user", color: THEME.roleUser },
-      { key: "assistant", label: "assistant", color: THEME.roleAssistant },
+      { key: "system", label: "system", pillClass: "dsh-pe-pill-info" },
+      { key: "user", label: "user", pillClass: "dsh-pe-pill-success" },
+      { key: "assistant", label: "assistant", pillClass: "dsh-pe-pill-assistant" },
     ];
+
+    function formatModelLabel(model) {
+      if (!model || !model.provider || !model.model) return "";
+      return model.provider + " / " + model.model + (model.reasoningEffort ? " · " + model.reasoningEffort : "");
+    }
+
+    function sameBoundModel(a, b) {
+      const norm = (x) =>
+        x && x.provider && x.model
+          ? `${x.provider}\0${x.model}\0${x.reasoningEffort || ""}`
+          : x && x.provider
+          ? `${x.provider}\0\0${x.reasoningEffort || ""}`
+          : "";
+      return norm(a) === norm(b);
+    }
+
+    function normalizeProjectSnapshot(value) {
+      const src = value && typeof value === "object" ? value : {};
+      const rules = Array.isArray(src.rules) ? src.rules : [];
+      return JSON.stringify({
+        enabled: src.enabled === true,
+        rules: rules.map((r) => ({
+          path: String(r.path || ""),
+          presetId: String(r.presetId || ""),
+          enabled: r.enabled !== false,
+          subfolders: r.subfolders !== false,
+        })),
+      });
+    }
 
     function downloadFile(content, filename, contentType = "application/json") {
       const blob = new Blob([content], { type: contentType });
@@ -263,18 +718,63 @@ window.__ModuleLoader__.load({
       URL.revokeObjectURL(url);
     }
 
-    // 任意预设（自定义 / 官方内置）的默认模型绑定行
-    function PresetModelRow({ preset, providers, onSave, disabled }) {
+    function renderGroupedPresetOptions(options) {
+      const custom = options.filter((o) => o.source !== "official");
+      const official = options.filter((o) => o.source === "official");
+      const labelOf = (o) =>
+        (o.displayName || o.name || o.id) + " (" + o.id + ")" + (o.broken ? " [挂载失败]" : "");
+      return [
+        custom.length > 0
+          ? h("optgroup", { key: "custom", label: "自定义预设" },
+              custom.map((o) => h("option", { key: o.id, value: o.id }, labelOf(o))))
+          : null,
+        official.length > 0
+          ? h("optgroup", { key: "official", label: "官方内置预设" },
+              official.map((o) => h("option", { key: o.id, value: o.id }, labelOf(o))))
+          : null,
+      ];
+    }
+
+    // 任意预设（自定义 / 官方内置）的默认模型绑定卡片
+    function PresetModelRow({ preset, providers, onSave, disabled, catalogLoaded }) {
       const initial = preset.boundModel || null;
+      const boundProvider = initial && initial.provider ? initial.provider : "";
+      const boundModel = initial && initial.model ? initial.model : "";
+      const boundEffort = initial && initial.reasoningEffort ? initial.reasoningEffort : "";
       const [draft, setDraft] = useState(initial);
       const [saving, setSaving] = useState(false);
       const [error, setError] = useState("");
+
+      useEffect(() => {
+        setDraft(
+          boundProvider && boundModel
+            ? {
+                provider: boundProvider,
+                model: boundModel,
+                ...(boundEffort ? { reasoningEffort: boundEffort } : {}),
+              }
+            : null,
+        );
+      }, [boundProvider, boundModel, boundEffort]);
+
       const providerId = draft && draft.provider ? draft.provider : "";
       const providerEntry = providers.find((p) => p.id === providerId);
       const models = providerEntry ? providerEntry.models || [] : [];
       const modelEntry = models.find((m) => m.id === (draft && draft.model));
       const efforts = (modelEntry && modelEntry.reasoning && modelEntry.reasoning.efforts) || [];
-      const labelStyle = { display: "block", fontSize: "11px", color: THEME.muted, marginBottom: "4px" };
+      const dirty = !sameBoundModel(draft, initial);
+      const incomplete = Boolean(draft && draft.provider && !draft.model);
+      const staleSaved = Boolean(
+        catalogLoaded &&
+        providers.length > 0 &&
+        initial &&
+        initial.provider &&
+        initial.model &&
+        (() => {
+          const sp = providers.find((p) => p.id === initial.provider);
+          return !sp || !(sp.models || []).some((m) => m.id === initial.model);
+        })(),
+      );
 
       const commit = () => {
         setSaving(true);
@@ -287,40 +787,82 @@ window.__ModuleLoader__.load({
           .finally(() => setSaving(false));
       };
 
-      return h("div", { style: Object.assign({}, S.card, { gap: "8px", padding: "12px 14px" }) },
-        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
-          h("div", null,
-            h("span", { style: { fontSize: "13px", fontWeight: 600, color: THEME.ink } }, preset.displayName || preset.name),
-            h("code", { style: { marginLeft: "8px", fontSize: "11px", color: THEME.muted } }, preset.id),
-            preset.isDefault ? h("span", { style: Object.assign({}, S.badge("rgba(16,185,129,.15)", THEME.success), { marginLeft: "8px" }) }, "DSH 默认") : null,
-            preset.source === "official"
-              ? h("span", { style: Object.assign({}, S.badge("rgba(59,130,246,.15)", THEME.accentFill), { marginLeft: "8px" }) }, "官方")
-              : h("span", { style: Object.assign({}, S.badge("rgba(168,85,247,.15)", THEME.muted), { marginLeft: "8px" }) }, "自定义"),
-            preset.displayDescription ? h("div", { style: { fontSize: "11px", color: THEME.muted, marginTop: "2px" } }, preset.displayDescription) : null,
+      const clearBinding = () => {
+        setDraft(null);
+        setError("");
+        if (!initial) return;
+        setSaving(true);
+        Promise.resolve(onSave(preset.id, null))
+          .then((result) => {
+            if (result && result.ok === false) setError(result.error || "清除失败");
+          })
+          .catch((e) => setError(e && e.message ? e.message : String(e)))
+          .finally(() => setSaving(false));
+      };
+
+      return h("div", { className: "dsh-pe-card", style: { padding: "14px 16px", gap: "11px" } },
+        // 顶部标题 + 状态
+        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px", flexWrap: "wrap" } },
+          h("div", { style: { flex: 1, minWidth: "200px" } },
+            h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+              h("span", { style: { fontSize: "14px", fontWeight: 650, color: "var(--dsh-pe-ink)" } },
+                preset.displayName || preset.name),
+              h("span", { className: "dsh-pe-code-pill" }, preset.id),
+              preset.source === "official"
+                ? h("span", { className: "dsh-pe-pill dsh-pe-pill-info" }, "官方")
+                : h("span", { className: "dsh-pe-pill" }, "自定义"),
+              preset.isDefault
+                ? h("span", { className: "dsh-pe-pill dsh-pe-pill-success" }, "DSH 默认")
+                : null,
+            ),
+            preset.displayDescription
+              ? h("div", { style: { fontSize: "12px", color: "var(--dsh-pe-muted)", marginTop: "4px", lineHeight: 1.45 } },
+                  preset.displayDescription)
+              : null,
           ),
-          h("span", { style: { fontSize: "11px", color: THEME.muted } }, preset.source === "official" ? "官方定义只读" : "定义在编辑页修改"),
+          h("div", { style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+            dirty
+              ? h("span", { className: "dsh-pe-pill dsh-pe-pill-warn" },
+                  h("span", { className: "dsh-pe-dot is-warn" }), "未保存")
+              : preset.boundModel
+              ? h("span", { className: "dsh-pe-pill dsh-pe-pill-success" },
+                  h(Icon, { name: "cpu", size: 12 }), formatModelLabel(preset.boundModel))
+              : h("span", { className: "dsh-pe-pill" }, "跟随全局默认"),
+          ),
         ),
-        h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "8px" } },
+
+        // 控件行：Provider / Model / Effort + 操作
+        h("div", {
+          style: {
+            display: "grid",
+            gridTemplateColumns: "minmax(150px, 1fr) minmax(170px, 1.3fr) minmax(130px, 0.9fr) auto",
+            gap: "8px",
+            alignItems: "end",
+          },
+        },
           h("div", null,
-            h("label", { style: labelStyle }, "上游 Provider"),
+            h("label", { className: "dsh-pe-label" }, "上游 Provider"),
             h("select", {
-              style: S.input,
+              className: "dsh-pe-select",
               value: providerId,
               onChange: (e) => {
                 const nextProvider = e.target.value;
                 if (!nextProvider) { setDraft(null); return; }
                 const firstModel = ((providers.find((p) => p.id === nextProvider) || {}).models || [])[0];
-                setDraft(firstModel ? { provider: nextProvider, model: firstModel.id } : { provider: nextProvider, model: "" });
+                const defaultEffort = firstModel && firstModel.reasoning && firstModel.reasoning.defaultEffort;
+                setDraft(firstModel
+                  ? { provider: nextProvider, model: firstModel.id, ...(defaultEffort ? { reasoningEffort: defaultEffort } : {}) }
+                  : { provider: nextProvider, model: "" });
               },
             },
-              h("option", { value: "" }, "不绑定"),
-              providers.map((p) => h("option", { key: p.id, value: p.id }, (p.name || p.id) + "（" + p.id + "）")),
+              h("option", { value: "" }, "不绑定（跟随默认）"),
+              providers.map((p) => h("option", { key: p.id, value: p.id }, (p.name || p.id) + " (" + p.id + ")")),
             ),
           ),
           h("div", null,
-            h("label", { style: labelStyle }, "模型"),
+            h("label", { className: "dsh-pe-label" }, "模型"),
             h("select", {
-              style: S.input,
+              className: "dsh-pe-select",
               value: (draft && draft.model) || "",
               disabled: !providerEntry,
               onChange: (e) => {
@@ -332,13 +874,13 @@ window.__ModuleLoader__.load({
               },
             },
               h("option", { value: "" }, providerEntry ? "选择模型…" : "先选上游"),
-              models.map((m) => h("option", { key: m.id, value: m.id }, (m.name || m.id) + "（" + m.id + "）")),
+              models.map((m) => h("option", { key: m.id, value: m.id }, (m.name || m.id) + " (" + m.id + ")")),
             ),
           ),
           h("div", null,
-            h("label", { style: labelStyle }, "思考强度"),
+            h("label", { className: "dsh-pe-label" }, "思考强度"),
             h("select", {
-              style: S.input,
+              className: "dsh-pe-select",
               value: (draft && draft.reasoningEffort) || "",
               disabled: efforts.length === 0,
               onChange: (e) => {
@@ -347,31 +889,43 @@ window.__ModuleLoader__.load({
               },
             },
               h("option", { value: "" }, efforts.length ? "跟随模型默认" : "无选项"),
-              efforts.map((effort) => h("option", { key: effort.id, value: effort.id }, (effort.name || effort.id) + "（" + effort.id + "）")),
+              efforts.map((effort) => h("option", { key: effort.id, value: effort.id }, (effort.name || effort.id) + " (" + effort.id + ")")),
             ),
           ),
+          h("div", { style: { display: "flex", gap: "6px", alignItems: "center" } },
+            h("button", {
+              type: "button",
+              className: "dsh-pe-btn dsh-pe-btn-sm " + (dirty ? "dsh-pe-btn-primary" : ""),
+              disabled: disabled || saving || incomplete,
+              onClick: commit,
+            }, saving ? "保存中…" : "保存"),
+            (draft || initial)
+              ? h("button", {
+                  type: "button",
+                  className: "dsh-pe-btn dsh-pe-btn-sm dsh-pe-btn-ghost",
+                  disabled: disabled || saving,
+                  onClick: clearBinding,
+                }, "清除")
+              : null,
+          ),
         ),
-        h("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
-          h("button", {
-            style: Object.assign({}, S.btnPrimary, { padding: "5px 12px", fontSize: "12px" }, (disabled || saving) ? { opacity: 0.6, cursor: "default" } : {}),
-            disabled: disabled || saving,
-            onClick: commit,
-          }, saving ? "保存中…" : "保存模型绑定"),
-          draft ? h("button", {
-            style: Object.assign({}, S.btnSecondary, { padding: "5px 12px", fontSize: "12px" }),
-            disabled: disabled || saving,
-            onClick: () => { setDraft(null); setSaving(true); Promise.resolve(onSave(preset.id, null)).catch(() => {}).finally(() => setSaving(false)); },
-          }, "清除") : null,
-          preset.boundModel ? h("code", { style: { fontSize: "11px", color: THEME.warning, wordBreak: "break-all" } },
-            "当前：" + preset.boundModel.provider + "/" + preset.boundModel.model + (preset.boundModel.reasoningEffort ? " · " + preset.boundModel.reasoningEffort : "")) : null,
-          error ? h("span", { style: { fontSize: "12px", color: THEME.danger } }, error) : null,
-        ),
+
+        staleSaved
+          ? h("div", { className: "dsh-pe-banner dsh-pe-banner-warn", style: { padding: "7px 10px", fontSize: "12px" } },
+              h(Icon, { name: "alert", size: 14 }),
+              h("span", null, "已绑定的模型当前不在 DSH 模型目录中，运行时会自动跳过并保持会话当前模型。"))
+          : null,
+        error
+          ? h("div", { className: "dsh-pe-banner dsh-pe-banner-error", style: { padding: "7px 10px", fontSize: "12px" } },
+              h(Icon, { name: "alert", size: 14 }),
+              h("span", null, error))
+          : null,
       );
     }
 
     function PresetEditorMain() {
-      // 视图状态: 'current' (预设列表) | 'edit' (编辑页面) | 'create' (新建页面)
-      const [view, setView] = useState("current");
+      // 视图: 'presets' (预设库) | 'models' (默认模型) | 'projects' (目录默认) | 'create' | 'edit'
+      const [view, setView] = useState("presets");
       const [doc, setDoc] = useState(null);
       const [allTools, setAllTools] = useState([]);
       const [runtimeTools, setRuntimeTools] = useState([]);
@@ -379,26 +933,63 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = useState({ kind: "idle", text: "" });
       const [busy, setBusy] = useState(false);
 
-      // 编辑/新建预设草稿
+      // 预设库筛选与编辑草稿
+      const [presetQuery, setPresetQuery] = useState("");
       const [draft, setDraft] = useState(null);
       const [showToolsModal, setShowToolsModal] = useState(false);
+      const [toolQuery, setToolQuery] = useState("");
       const [showVariablesModal, setShowVariablesModal] = useState(false);
       const [deleteConfirmId, setDeleteConfirmId] = useState(null);
-      // 新建时 ID 撞车：{ id, name }，需要用户显式选择另存为或覆盖
+      const [deleteImpact, setDeleteImpact] = useState(null);
       const [saveConflict, setSaveConflict] = useState(null);
 
-      // 项目文件夹默认预设：本地编辑草稿 + 宿主运行时信息
+      // 目录默认预设
       const [projectDraft, setProjectDraft] = useState(null);
       const [projectInfo, setProjectInfo] = useState(null);
       const [projectRuntime, setProjectRuntime] = useState(null);
-      const [newRule, setNewRule] = useState({ path: "", presetId: "", enabled: true });
+      const [newRule, setNewRule] = useState({ path: "", presetId: "", enabled: true, subfolders: true });
       const [projectBusy, setProjectBusy] = useState(false);
+      const [showDiagnostics, setShowDiagnostics] = useState(false);
+
       // 预设名册（自定义 + 官方内置）与上游模型目录
       const [presetRoster, setPresetRoster] = useState([]);
       const [modelCatalog, setModelCatalog] = useState(null);
       const [modelBusy, setModelBusy] = useState(false);
 
       const fileInputRef = useRef(null);
+
+      // 注入作用域样式
+      useEffect(() => {
+        if (typeof document === "undefined" || !document.head) return;
+        let styleEl = document.getElementById(STYLE_ID);
+        if (!styleEl) {
+          styleEl = document.createElement("style");
+          styleEl.id = STYLE_ID;
+          document.head.appendChild(styleEl);
+        }
+        styleEl.textContent = SCOPED_CSS;
+      }, []);
+
+      // Esc 关闭弹窗
+      useEffect(() => {
+        if (!showToolsModal && !showVariablesModal) return;
+        const onKeyDown = (e) => {
+          if (e.key === "Escape") {
+            setShowToolsModal(false);
+            setShowVariablesModal(false);
+          }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+      }, [showToolsModal, showVariablesModal]);
+
+      const cloneProjectDefaults = (value) => {
+        const src = value && typeof value === "object" ? value : {};
+        return {
+          enabled: src.enabled === true,
+          rules: Array.isArray(src.rules) ? JSON.parse(JSON.stringify(src.rules)) : [],
+        };
+      };
 
       // 加载所有预设与状态
       const loadState = useCallback(() => {
@@ -419,15 +1010,7 @@ window.__ModuleLoader__.load({
           .finally(() => setBusy(false));
       }, []);
 
-      const cloneProjectDefaults = (value) => {
-        const src = value && typeof value === "object" ? value : {};
-        return {
-          enabled: src.enabled === true,
-          rules: Array.isArray(src.rules) ? JSON.parse(JSON.stringify(src.rules)) : [],
-        };
-      };
-
-      // 单独刷新「项目默认预设」：会重置未保存的草稿
+      // 单独刷新「目录默认预设」：会重置未保存草稿
       const loadProjects = useCallback(() => {
         setBusy(true);
         fetch("/dsh-preset-editor/state", { cache: "no-store" })
@@ -440,14 +1023,14 @@ window.__ModuleLoader__.load({
               setPresetRoster(d.presetRoster || []);
               setProjectDraft(cloneProjectDefaults(d.doc && d.doc.projectDefaults));
             } else {
-              setNotice({ kind: "error", text: "读取项目默认预设失败: " + (d.error || "") });
+              setNotice({ kind: "error", text: "读取目录默认预设失败: " + (d.error || "") });
             }
           })
           .catch((e) => setNotice({ kind: "error", text: "网络请求异常: " + e.message }))
           .finally(() => setBusy(false));
       }, []);
 
-      // 加载所有可用 AI 工具列表
+      // 加载可用 AI 工具列表
       const loadTools = useCallback(() => {
         fetch("/dsh-preset-editor/tools", { cache: "no-store" })
           .then((r) => r.json())
@@ -461,7 +1044,7 @@ window.__ModuleLoader__.load({
           .catch(() => {});
       }, []);
 
-      // 加载当前 DSH 已配置上游的模型目录（用于预设绑定默认模型）
+      // 加载当前 DSH 已配置上游的模型目录
       const loadModels = useCallback(() => {
         setModelBusy(true);
         fetch("/dsh-preset-editor/models", { cache: "no-store" })
@@ -470,14 +1053,20 @@ window.__ModuleLoader__.load({
             if (d.ok) {
               setModelCatalog(d);
             } else {
-              setNotice({ kind: "error", text: "读取模型目录失败: " + (d.error || "") });
+              const errMsg = d.error || "未知错误";
+              setModelCatalog({ ok: false, error: errMsg, providers: [], default: null });
+              setNotice({ kind: "error", text: "读取模型目录失败: " + errMsg });
             }
           })
-          .catch((e) => setNotice({ kind: "error", text: "读取模型目录失败: " + e.message }))
+          .catch((e) => {
+            const errMsg = e && e.message ? e.message : String(e);
+            setModelCatalog({ ok: false, error: errMsg, providers: [], default: null });
+            setNotice({ kind: "error", text: "读取模型目录失败: " + errMsg });
+          })
           .finally(() => setModelBusy(false));
       }, []);
 
-      // 保存/清除任意预设（含官方内置）的默认模型绑定
+      // 保存/清除任意预设的默认模型绑定
       const handleSavePresetModel = useCallback((presetId, model) => {
         return fetch("/dsh-preset-editor/preset-model", {
           method: "POST",
@@ -488,8 +1077,15 @@ window.__ModuleLoader__.load({
           .then((d) => {
             if (d.ok) {
               setDoc(d.doc);
-              setPresetRoster(d.presetRoster || []);
-              setNotice({ kind: "ok", text: `已保存预设 ${presetId} 的默认模型绑定` });
+              if (Array.isArray(d.presetRoster)) {
+                setPresetRoster(d.presetRoster);
+              }
+              setNotice({
+                kind: "ok",
+                text: model
+                  ? `已更新预设「${presetId}」的默认模型绑定`
+                  : `已清除预设「${presetId}」的默认模型绑定`,
+              });
               return { ok: true };
             }
             setNotice({ kind: "error", text: "保存模型绑定失败: " + (d.error || "") });
@@ -507,15 +1103,16 @@ window.__ModuleLoader__.load({
         loadModels();
       }, [loadState, loadTools, loadModels]);
 
-      // 提示清理计时器
       useEffect(() => {
         if (notice.kind !== "idle") {
-          const t = setTimeout(() => setNotice({ kind: "idle", text: "" }), 5000);
+          const t = setTimeout(() => setNotice({ kind: "idle", text: "" }), 5500);
           return () => clearTimeout(t);
         }
       }, [notice]);
 
-      // 进入新建预设页面
+      const presetsList = useMemo(() => (doc && doc.presets ? Object.values(doc.presets) : []), [doc]);
+
+      // 新建/编辑预设
       const handleOpenCreate = () => {
         const defaultToolIds = allTools.filter((t) => t.defaultEnabled).map((t) => t.id);
         loadModels();
@@ -524,8 +1121,9 @@ window.__ModuleLoader__.load({
           name: "",
           description: "",
           model: null,
-          enabledTools: defaultToolIds.length > 0 ? defaultToolIds : ["time-context", "tool-bash", "tool-pwsh", "tool-fs", "tool-fs-search", "tool-jobs", "tool-web", "tool-skill", "tool-ask-user", "tool-todo", "tool-present", "tool-goal", "plan-mode", "tool-subagent", "tool-schedule", "compaction"],
-          // 顶级第一条必须是 system 且为启用状态
+          enabledTools: defaultToolIds.length > 0
+            ? defaultToolIds
+            : ["time-context", "tool-bash", "tool-pwsh", "tool-fs", "tool-fs-search", "tool-jobs", "tool-web", "tool-skill", "tool-ask-user", "tool-todo", "tool-present", "tool-goal", "plan-mode", "tool-subagent", "tool-schedule", "compaction"],
           entries: [
             { id: "e-1", role: "system", text: "", enabled: true },
             { id: "e-2", role: "user", text: "", enabled: true },
@@ -537,10 +1135,8 @@ window.__ModuleLoader__.load({
         setSaveConflict(null);
       };
 
-      // 进入编辑预设页面
       const handleOpenEdit = (preset) => {
         const copy = JSON.parse(JSON.stringify(preset));
-        // 确保顶级第一条必须是启用状态的 system
         if (copy.entries && copy.entries.length > 0) {
           copy.entries[0].role = "system";
           copy.entries[0].enabled = true;
@@ -551,17 +1147,18 @@ window.__ModuleLoader__.load({
         setView("edit");
         setNotice({ kind: "idle", text: "" });
         setSaveConflict(null);
+        setDeleteConfirmId(null);
+        setDeleteImpact(null);
       };
 
-      // 取消编辑/新建，返回当前预设页面
       const handleCancel = () => {
         setDraft(null);
-        setView("current");
+        setSaveConflict(null);
+        setDeleteConfirmId(null);
+        setDeleteImpact(null);
+        setView("presets");
       };
 
-      // 保存预设
-      // - 编辑已有预设：onConflict=overwrite（这就是"编辑"的语义）
-      // - 新建预设：onConflict=error，ID 撞车时让用户显式选择「覆盖」或「另存为」
       const submitPreset = (onConflict) => {
         const idClean = draft.id.trim().toLowerCase();
         setBusy(true);
@@ -576,9 +1173,7 @@ window.__ModuleLoader__.load({
                 ? {
                     provider: draft.model.provider,
                     model: draft.model.model,
-                    ...(draft.model.reasoningEffort
-                      ? { reasoningEffort: draft.model.reasoningEffort }
-                      : {}),
+                    ...(draft.model.reasoningEffort ? { reasoningEffort: draft.model.reasoningEffort } : {}),
                   }
                 : null,
             },
@@ -589,8 +1184,13 @@ window.__ModuleLoader__.load({
           .then((d) => {
             if (d.ok) {
               setDoc(d.doc);
-              setNotice({ kind: "ok", text: `预设【${draft.name}】已成功保存并同步，新对话即可生效！` });
-              setView("current");
+              if (Array.isArray(d.presetRoster)) {
+                setPresetRoster(d.presetRoster);
+              } else {
+                loadState();
+              }
+              setNotice({ kind: "ok", text: `预设「${draft.name}」已保存并同步，新会话即可选用。` });
+              setView("presets");
               setDraft(null);
               setSaveConflict(null);
             } else {
@@ -609,71 +1209,57 @@ window.__ModuleLoader__.load({
           return;
         }
         if (!/^[a-z0-9][a-z0-9-]*$/.test(idClean)) {
-          setNotice({ kind: "error", text: "预设 ID 只能由小写字母、数字和短横线组成，且以字母或数字开头。" });
+          setNotice({ kind: "error", text: "预设 ID 只能包含小写字母、数字和连字符（-），且必须以字母或数字开头。" });
           return;
         }
         if (!draft.name.trim()) {
-          setNotice({ kind: "error", text: "请输入预设名称。" });
+          setNotice({ kind: "error", text: "请输入预设显示名称。" });
           return;
         }
-
-        // 强约束校验：顶级必须有一个 system 处于启用状态
         if (!draft.entries || draft.entries.length === 0) {
-          setNotice({ kind: "error", text: "预设消息列表不能为空，顶级必须有一个 system 提示词。" });
+          setNotice({ kind: "error", text: "预设消息列表不能为空，第 #1 条必须是启用的 system 提示词。" });
           return;
         }
         if (draft.entries[0].role !== "system" || draft.entries[0].enabled !== true) {
-          setNotice({ kind: "error", text: "顶级第一条必须是 system 且必须处于启用状态！" });
+          setNotice({ kind: "error", text: "第 #1 条必须固定为 system 且保持启用状态。" });
           return;
         }
 
-        // 模板变量校验：只有 system 会走 DSH 的 persona 插值，只支持 model / provider。
         const badVars = new Set();
         for (const entry of draft.entries) {
           if (entry.role !== "system" || entry.enabled === false) continue;
-          const re = /\{\{([^{}]*)\}\}/g;
-          let match;
-          while ((match = re.exec(String(entry.text || "")))) {
-            const raw = match[1];
-            if (!/^[a-z][a-z0-9_]*$/.test(raw) || (raw !== "model" && raw !== "provider")) {
-              badVars.add(match[0]);
-            }
+          for (const bad of findUnsupportedTemplateVariables(entry.text)) {
+            badVars.add(bad);
           }
         }
         if (badVars.size > 0) {
           setNotice({
             kind: "error",
-            text: `system 提示词里有不支持的模板变量 ${[...badVars].join("、")}。只支持 {{model}}、{{provider}}；工作目录、时间等由系统自动注入。`,
+            text: `system 提示词里存在不支持或格式错误的模板变量：${Array.from(badVars).join("、")}。只支持 {{model}} 和 {{provider}}。`,
           });
           return;
         }
 
-        // 默认模型绑定校验：要么不绑定，要么 provider + model 都有
         const boundModel =
           draft.model && draft.model.provider && draft.model.model
             ? {
                 provider: draft.model.provider,
                 model: draft.model.model,
-                ...(draft.model.reasoningEffort
-                  ? { reasoningEffort: draft.model.reasoningEffort }
-                  : {}),
+                ...(draft.model.reasoningEffort ? { reasoningEffort: draft.model.reasoningEffort } : {}),
               }
             : null;
         if (draft.model && (draft.model.provider || draft.model.model) && !boundModel) {
-          setNotice({ kind: "error", text: "默认模型需要同时选择上游与模型，或清空绑定。" });
+          setNotice({ kind: "error", text: "绑定默认模型需要同时选择上游与模型，或清空绑定。" });
           return;
         }
 
-        // 新建模式先做本地撞车预检：明确告知会被覆盖，而不是等后端拒绝
         if (view === "create") {
-          const existing = (doc && doc.presets ? doc.presets[idClean] : undefined) ||
-            (presetRoster.find((row) => row.id === idClean));
+          const existing =
+            (doc && doc.presets ? doc.presets[idClean] : undefined) ||
+            presetRoster.find((row) => row.id === idClean);
           if (existing) {
             setSaveConflict({ id: idClean, name: (existing && (existing.name || existing.displayName)) || idClean });
-            setNotice({
-              kind: "error",
-              text: `预设 ID「${idClean}」已存在，请选择另存为或覆盖。`,
-            });
+            setNotice({ kind: "error", text: `预设 ID「${idClean}」已存在，请确认覆盖或另存为新 ID。` });
             return;
           }
           submitPreset("error");
@@ -682,52 +1268,6 @@ window.__ModuleLoader__.load({
         submitPreset("overwrite");
       };
 
-      // 删除预设：先 dryRun 拿到"会被连带清理"的目录规则，让用户看得见再删。
-      const handleDelete = (id) => {
-        setBusy(true);
-        fetch("/dsh-preset-editor/delete", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ id }),
-        })
-          .then((r) => r.json())
-          .then((d) => {
-            if (d.ok) {
-              setDoc(d.doc);
-              const removedRules = Array.isArray(d.removedRules) ? d.removedRules : [];
-              const extra = removedRules.length > 0
-                ? `，并清理了 ${removedRules.length} 条引用它的目录规则`
-                : "";
-              setNotice({ kind: "ok", text: "预设已成功删除" + extra + "。" });
-              // 规则被连带清理：同步刷新「项目默认」草稿，避免残留旧条目又保存回去
-              if (removedRules.length > 0) {
-                setProjectDraft(cloneProjectDefaults(d.doc && d.doc.projectDefaults));
-                setProjectInfo((prev) => {
-                  const base = prev && typeof prev === "object" ? prev : {};
-                  const rules = Array.isArray(base.rules) ? base.rules : [];
-                  return {
-                    ...base,
-                    rules: rules.filter((rule) => rule.presetId !== id),
-                  };
-                });
-              }
-              if (view === "edit" && draft && draft.id === id) {
-                setView("current");
-                setDraft(null);
-              }
-            } else {
-              setNotice({ kind: "error", text: "删除失败: " + (d.error || "") });
-            }
-          })
-          .catch((e) => setNotice({ kind: "error", text: "删除失败: " + e.message }))
-          .finally(() => {
-            setBusy(false);
-            setDeleteConfirmId(null);
-          });
-      };
-
-      // 删除确认前预检：列出引用该预设的目录规则（null 表示无需展示额外信息）
-      const [deleteImpact, setDeleteImpact] = useState(null);
       const loadDeleteImpact = useCallback((id) => {
         setDeleteImpact(null);
         fetch("/dsh-preset-editor/delete", {
@@ -744,22 +1284,61 @@ window.__ModuleLoader__.load({
           .catch(() => {});
       }, []);
 
-      // 导出单个预设
-      const handleExportSingle = (id, name) => {
+      const handleDelete = (id) => {
+        setBusy(true);
+        fetch("/dsh-preset-editor/delete", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id }),
+        })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.ok) {
+              setDoc(d.doc);
+              if (Array.isArray(d.presetRoster)) {
+                setPresetRoster(d.presetRoster);
+              } else {
+                loadState();
+              }
+              const removedRules = Array.isArray(d.removedRules) ? d.removedRules : [];
+              const extra = removedRules.length > 0 ? `，并清理了 ${removedRules.length} 条引用它的目录规则` : "";
+              setNotice({ kind: "ok", text: "预设已删除" + extra + "。" });
+              if (removedRules.length > 0) {
+                setProjectDraft(cloneProjectDefaults(d.doc && d.doc.projectDefaults));
+                setProjectInfo((prev) => {
+                  const base = prev && typeof prev === "object" ? prev : {};
+                  const rules = Array.isArray(base.rules) ? base.rules : [];
+                  return { ...base, rules: rules.filter((rule) => rule.presetId !== id) };
+                });
+              }
+              if (view === "edit" && draft && draft.id === id) {
+                setView("presets");
+                setDraft(null);
+              }
+            } else {
+              setNotice({ kind: "error", text: "删除失败: " + (d.error || "") });
+            }
+          })
+          .catch((e) => setNotice({ kind: "error", text: "删除失败: " + e.message }))
+          .finally(() => {
+            setBusy(false);
+            setDeleteConfirmId(null);
+            setDeleteImpact(null);
+          });
+      };
+
+      const handleExportSingle = (id, presetName) => {
         fetch("/dsh-preset-editor/export?id=" + encodeURIComponent(id))
           .then((r) => r.text())
           .then((text) => {
-            downloadFile(text, `preset-${name || id}.json`);
-            setNotice({ kind: "ok", text: `预设【${name || id}】导出成功。` });
+            downloadFile(text, `preset-${presetName || id}.json`);
+            setNotice({ kind: "ok", text: `预设「${presetName || id}」已导出。` });
           })
           .catch((e) => setNotice({ kind: "error", text: "导出失败: " + e.message }));
       };
 
-      // 导入预设文件处理
       const handleImportClick = () => {
-        if (fileInputRef.current) {
-          fileInputRef.current.click();
-        }
+        if (fileInputRef.current) fileInputRef.current.click();
       };
 
       const handleFileSelected = (event) => {
@@ -771,17 +1350,15 @@ window.__ModuleLoader__.load({
         reader.onload = () => {
           const raw = String(reader.result || "").trim();
           if (!raw) {
-            setNotice({ kind: "error", text: "文件内容为空" });
+            setNotice({ kind: "error", text: "文件内容为空。" });
             return;
           }
-          // 整体备份（带 presets 对象）= 恢复场景，允许覆盖同名预设；
-          // 单个预设 = 往库里加一个，默认不覆盖，撞车时提示改名。
           let isFullBackup = false;
           try {
             const parsed = JSON.parse(raw);
             isFullBackup = Boolean(parsed && parsed.presets && typeof parsed.presets === "object");
           } catch {
-            setNotice({ kind: "error", text: "文件不是合法的 JSON" });
+            setNotice({ kind: "error", text: "文件不是有效的 JSON 格式。" });
             return;
           }
           setBusy(true);
@@ -794,8 +1371,13 @@ window.__ModuleLoader__.load({
             .then((d) => {
               if (d.ok) {
                 setDoc(d.doc);
-                setNotice({ kind: "ok", text: "预设导入成功！已同步至官方自定义预设。" });
-                setView("current");
+                if (Array.isArray(d.presetRoster)) {
+                  setPresetRoster(d.presetRoster);
+                } else {
+                  loadState();
+                }
+                setNotice({ kind: "ok", text: "预设导入成功，已同步到官方自定义预设。" });
+                setView("presets");
               } else {
                 setNotice({ kind: "error", text: "导入失败: " + (d.error || "") });
               }
@@ -803,11 +1385,11 @@ window.__ModuleLoader__.load({
             .catch((e) => setNotice({ kind: "error", text: "导入失败: " + e.message }))
             .finally(() => setBusy(false));
         };
-        reader.onerror = () => setNotice({ kind: "error", text: "读取文件失败" });
+        reader.onerror = () => setNotice({ kind: "error", text: "读取文件失败。" });
         reader.readAsText(file);
       };
 
-      // ── 项目文件夹默认预设 ────────────────────────────────────────────────
+      // ── 目录默认预设操作 ──
       const updateProjectRule = (index, patch) => {
         setProjectDraft((prev) => {
           if (!prev) return prev;
@@ -823,7 +1405,7 @@ window.__ModuleLoader__.load({
           return;
         }
         if (!newRule.presetId) {
-          setNotice({ kind: "error", text: "请选择该文件夹要使用的预设。" });
+          setNotice({ kind: "error", text: "请选择该文件夹对应的默认预设。" });
           return;
         }
         setProjectDraft((prev) => {
@@ -833,11 +1415,12 @@ window.__ModuleLoader__.load({
             path: pathValue,
             presetId: newRule.presetId,
             enabled: newRule.enabled !== false,
+            subfolders: newRule.subfolders !== false,
           };
           return { ...base, rules: [...base.rules, rule] };
         });
-        setNewRule({ path: "", presetId: "", enabled: true });
-        setNotice({ kind: "ok", text: "规则已加入草稿，点击「保存设置」生效。" });
+        setNewRule({ path: "", presetId: "", enabled: true, subfolders: true });
+        setNotice({ kind: "ok", text: "规则已添加到草稿，点击「保存设置」后生效。" });
       };
 
       const handleRemoveProjectRule = (index) => {
@@ -847,7 +1430,7 @@ window.__ModuleLoader__.load({
         });
       };
 
-      const handlePickProjectDirectory = () => {
+      const handlePickProjectDirectory = (ruleIndex = null) => {
         let pick;
         try {
           if (directoryPicker && typeof directoryPicker.pick === "function") {
@@ -865,14 +1448,18 @@ window.__ModuleLoader__.load({
           pick = undefined;
         }
         if (typeof pick !== "function") {
-          setNotice({ kind: "error", text: "当前环境不支持目录选择器，请直接粘贴绝对路径。" });
+          setNotice({ kind: "error", text: "当前环境不支持原生目录选择器，请直接粘贴绝对路径。" });
           return;
         }
         Promise.resolve()
           .then(() => pick())
           .then((picked) => {
             if (typeof picked === "string" && picked.trim()) {
-              setNewRule((prev) => ({ ...prev, path: picked }));
+              if (typeof ruleIndex === "number") {
+                updateProjectRule(ruleIndex, { path: picked });
+              } else {
+                setNewRule((prev) => ({ ...prev, path: picked }));
+              }
             }
           })
           .catch((error) => {
@@ -894,7 +1481,7 @@ window.__ModuleLoader__.load({
               setDoc(d.doc);
               setProjectInfo(d.projectDefaultsInfo || null);
               setProjectDraft(cloneProjectDefaults(d.doc && d.doc.projectDefaults));
-              setNotice({ kind: "ok", text: "项目文件夹默认预设已保存，新建会话即按工作目录生效。" });
+              setNotice({ kind: "ok", text: "目录默认预设已保存，新建会话即按工作目录生效。" });
             } else {
               setNotice({ kind: "error", text: "保存失败: " + (d.error || "") });
             }
@@ -903,7 +1490,7 @@ window.__ModuleLoader__.load({
           .finally(() => setProjectBusy(false));
       };
 
-      // 草稿消息条目操作
+      // ── 草稿条目操作 ──
       const updateDraftField = (key, val) => {
         setDraft((prev) => ({ ...prev, [key]: val }));
       };
@@ -911,14 +1498,21 @@ window.__ModuleLoader__.load({
       const updateEntry = (idx, patch) => {
         setDraft((prev) => {
           const entries = prev.entries.map((e, i) => {
-            if (i === idx) {
-              // 顶级第一条强制保持 system 且启用
-              if (idx === 0) {
-                return { ...e, ...patch, role: "system", enabled: true };
-              }
-              return { ...e, ...patch };
-            }
-            return e;
+            if (i !== idx) return e;
+            if (idx === 0) return { ...e, ...patch, role: "system", enabled: true };
+            return { ...e, ...patch };
+          });
+          return { ...prev, entries };
+        });
+      };
+
+      const appendTemplateVar = (idx, token) => {
+        setDraft((prev) => {
+          const entries = prev.entries.map((e, i) => {
+            if (i !== idx) return e;
+            const current = String(e.text || "");
+            const sep = current.length === 0 || /[\s\n]$/.test(current) ? "" : " ";
+            return { ...e, text: current + sep + token };
           });
           return { ...prev, entries };
         });
@@ -929,13 +1523,13 @@ window.__ModuleLoader__.load({
           ...prev,
           entries: [
             ...prev.entries,
-            { id: "e-" + Date.now(), role, text: "", enabled: true },
+            { id: "e-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5), role, text: "", enabled: true },
           ],
         }));
       };
 
       const removeEntry = (idx) => {
-        if (idx === 0) return; // 顶级第一条不允许删除
+        if (idx === 0) return;
         setDraft((prev) => ({
           ...prev,
           entries: prev.entries.filter((_, i) => i !== idx),
@@ -943,10 +1537,8 @@ window.__ModuleLoader__.load({
       };
 
       const moveEntry = (idx, dir) => {
-        // 第一条顶级不可移动；其他条目不可移动到第 0 位
         const targetIdx = idx + dir;
         if (idx === 0 || targetIdx <= 0) return;
-
         setDraft((prev) => {
           if (targetIdx >= prev.entries.length) return prev;
           const copy = [...prev.entries];
@@ -957,70 +1549,106 @@ window.__ModuleLoader__.load({
         });
       };
 
-      // 工具勾选切换
       const toggleTool = (toolId) => {
         setDraft((prev) => {
           const set = new Set(prev.enabledTools || []);
-          if (set.has(toolId)) {
-            set.delete(toolId);
-          } else {
-            set.add(toolId);
-          }
+          if (set.has(toolId)) set.delete(toolId);
+          else set.add(toolId);
           return { ...prev, enabledTools: Array.from(set) };
         });
       };
 
-      const presetsList = doc && doc.presets ? Object.values(doc.presets) : [];
+      // ── 顶部标题栏与分段导航 ──
+      const isEditingView = view === "create" || view === "edit";
+      const boundCount = presetRoster.filter((r) => r.boundModel && r.boundModel.provider && r.boundModel.model).length;
+      const projectRuleCount = doc && doc.projectDefaults && Array.isArray(doc.projectDefaults.rules)
+        ? doc.projectDefaults.rules.length
+        : 0;
+      const projectEnabled = Boolean(doc && doc.projectDefaults && doc.projectDefaults.enabled);
 
-      // 渲染顶部固定标题与说明（完全符合用户要求）
-      const renderHeader = () => {
-        return h("div", { style: S.header },
-          h("h1", { style: S.title }, "预设编辑"),
-          h("p", { style: S.subtitle }, "可视化编辑预设，选择一个预设并保存，新对话即可生效；也可按项目文件夹指定默认预设。"),
-          h("hr", { style: S.divider }),
-          h("div", { style: S.navBar },
-            h("button", {
-              style: S.navButton(view === "current"),
-              onClick: () => { setView("current"); setDraft(null); loadState(); },
-            }, "当前预设"),
-            h("button", {
-              style: S.navButton(view === "projects"),
-              onClick: () => { setView("projects"); setDraft(null); loadProjects(); },
-            }, "项目默认"),
-            h("button", {
-              style: S.navButton(view === "create"),
-              onClick: handleOpenCreate,
-            }, "+ 新建预设"),
-            h("button", {
-              style: S.navButton(false),
-              onClick: handleImportClick,
-            }, "导入预设"),
-            h("button", {
-              style: S.navButton(showVariablesModal),
-              onClick: () => setShowVariablesModal(true),
-            }, "预设说明"),
-            // 状态提示
-            notice.kind === "ok" ? h("span", {
-              style: {
-                marginLeft: "auto",
-                fontSize: "12px",
-                color: THEME.success,
-                background: THEME.successBg,
-                padding: "4px 10px",
-                borderRadius: "6px",
+      const renderTopChrome = () => {
+        return h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } },
+          !isEditingView
+            ? h("div", { className: "dsh-pe-topbar" },
+                h("div", null,
+                  h("h1", { className: "dsh-pe-title" }, "预设编辑"),
+                  h("p", { className: "dsh-pe-subtitle" },
+                    "可视化编排预设提示词、请求级预填充、绑定默认模型，并按项目文件夹自动切换预设。"),
+                ),
+                h("div", { className: "dsh-pe-actions" },
+                  h("button", { type: "button", className: "dsh-pe-btn", onClick: handleImportClick },
+                    h(Icon, { name: "upload", size: 14 }), "导入"),
+                  h("button", { type: "button", className: "dsh-pe-btn", onClick: () => setShowVariablesModal(true) },
+                    h(Icon, { name: "info", size: 14 }), "预设说明"),
+                  h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-primary", onClick: handleOpenCreate },
+                    h(Icon, { name: "plus", size: 14 }), "新建预设"),
+                ),
+              )
+            : null,
+
+          !isEditingView
+            ? h("div", { className: "dsh-pe-tabs-row" },
+                h("div", { className: "dsh-pe-tabs", role: "tablist", "aria-label": "预设编辑器视图" },
+                  h("button", {
+                    type: "button",
+                    role: "tab",
+                    "aria-selected": view === "presets",
+                    className: "dsh-pe-tab" + (view === "presets" ? " is-active" : ""),
+                    onClick: () => { setView("presets"); setDraft(null); loadState(); },
+                  },
+                    "预设库",
+                    h("span", { className: "dsh-pe-tab-count" }, String(presetsList.length)),
+                  ),
+                  h("button", {
+                    type: "button",
+                    role: "tab",
+                    "aria-selected": view === "models",
+                    className: "dsh-pe-tab" + (view === "models" ? " is-active" : ""),
+                    onClick: () => { setView("models"); setDraft(null); loadModels(); },
+                  },
+                    "默认模型",
+                    h("span", { className: "dsh-pe-tab-count" }, `${boundCount}/${presetRoster.length}`),
+                  ),
+                  h("button", {
+                    type: "button",
+                    role: "tab",
+                    "aria-selected": view === "projects",
+                    className: "dsh-pe-tab" + (view === "projects" ? " is-active" : ""),
+                    onClick: () => { setView("projects"); setDraft(null); loadProjects(); },
+                  },
+                    h("span", { className: "dsh-pe-dot " + (projectEnabled ? "is-on" : "is-off") }),
+                    "目录默认",
+                    h("span", { className: "dsh-pe-tab-count" }, String(projectRuleCount)),
+                  ),
+                ),
+                h("span", { style: { fontSize: "12px", color: "var(--dsh-pe-dim)" } },
+                  view === "presets"
+                    ? "保存后直接同步至 DSH 预设选择器"
+                    : view === "models"
+                    ? "支持绑定自定义预设与官方内置预设"
+                    : "新建空白会话时按工作目录匹配"),
+              )
+            : null,
+
+          notice.kind !== "idle"
+            ? h("div", {
+                className: "dsh-pe-banner " + (notice.kind === "ok" ? "dsh-pe-banner-ok" : "dsh-pe-banner-error"),
+                style: { alignItems: "center", justifyContent: "space-between" },
               },
-            }, "✓ " + notice.text) : null,
-            notice.kind === "error" ? h("span", {
-              style: {
-                marginLeft: "auto",
-                fontSize: "12px",
-                color: THEME.danger,
-                background: THEME.dangerBg,
-                padding: "4px 10px",
-                borderRadius: "6px",
-              },
-            }, "⚠ " + notice.text) : null,
-          ),
+                h("div", { style: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0 } },
+                  h(Icon, { name: notice.kind === "ok" ? "check" : "alert", size: 15 }),
+                  h("span", null, notice.text),
+                ),
+                h("button", {
+                  type: "button",
+                  className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-ghost",
+                  style: { color: "currentColor", padding: "2px 6px" },
+                  onClick: () => setNotice({ kind: "idle", text: "" }),
+                  title: "关闭提示",
+                }, h(Icon, { name: "close", size: 13 })),
+              )
+            : null,
+
           h("input", {
             type: "file",
             accept: ".json,application/json",
@@ -1031,9 +1659,8 @@ window.__ModuleLoader__.load({
         );
       };
 
-      // 渲染当前预设列表视图（初次安装默认为空）
-      // 存储文件里无法规范化的条目（v1.11.0 起不再静默删除，改为这里显式清理）
-      const invalidPresets = (doc && Array.isArray(doc.invalidPresets) ? doc.invalidPresets : []);
+      // ── 损坏条目处理 ──
+      const invalidPresets = doc && Array.isArray(doc.invalidPresets) ? doc.invalidPresets : [];
       const handlePurgeInvalid = (keys) => {
         setBusy(true);
         fetch("/dsh-preset-editor/purge-invalid", {
@@ -1045,10 +1672,7 @@ window.__ModuleLoader__.load({
           .then((d) => {
             if (d.ok) {
               setDoc(d.doc);
-              setNotice({
-                kind: "ok",
-                text: `已清理 ${(d.removed || []).length} 条无法加载的条目。`,
-              });
+              setNotice({ kind: "ok", text: `已清理 ${(d.removed || []).length} 条无法加载的条目。` });
             } else {
               setNotice({ kind: "error", text: "清理失败: " + (d.error || "") });
             }
@@ -1059,228 +1683,336 @@ window.__ModuleLoader__.load({
 
       const renderInvalidPresets = () => {
         if (invalidPresets.length === 0) return null;
-        return h("div", { style: Object.assign({}, S.card, { gap: "10px" }) },
-          h("div", { style: { fontSize: "14px", fontWeight: 650, color: THEME.warning } },
-            `⚠ ${invalidPresets.length} 条预设无法加载（存储文件里的坏数据）`),
-          h("div", { style: { fontSize: "12px", color: THEME.muted, lineHeight: 1.6 } },
-            "这些条目不符合预设结构（例如消息角色写错、ID 非法），会被跳过加载，但",
-            h("strong", { style: { color: THEME.ink } }, " 原样保留在存储文件里"),
-            "——旧版本会在下次任意保存时把它们悄悄删掉。确认不需要了再清理。"),
-          h("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
-            invalidPresets.map((entry) => h("div", {
-              key: entry.key,
-              style: {
-                padding: "8px 10px",
-                borderRadius: "6px",
-                border: "1px solid " + THEME.borderLight,
-                background: "rgba(255,255,255,.02)",
-              },
-            },
-              h("code", { style: { fontSize: "12px", color: THEME.accent, fontWeight: 700 } }, entry.key),
-              h("div", { style: { fontSize: "11px", color: THEME.dim, marginTop: "2px" } }, entry.error || ""),
-            )),
-          ),
-          h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+        return h("div", { className: "dsh-pe-card", style: { borderColor: "color-mix(in srgb, var(--dsh-pe-warn) 40%, transparent)" } },
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
+            h("div", { style: { display: "flex", alignItems: "center", gap: "8px", color: "var(--dsh-pe-warn-label)", fontWeight: 650, fontSize: "13.5px" } },
+              h(Icon, { name: "alert", size: 15 }),
+              `${invalidPresets.length} 条预设因格式不合法未加载（原样保留在存储文件中）`,
+            ),
             h("button", {
-              style: Object.assign({}, S.btnSecondary, { padding: "5px 12px", fontSize: "12px" }),
+              type: "button",
+              className: "dsh-pe-btn dsh-pe-btn-sm",
               disabled: busy,
               onClick: () => handlePurgeInvalid(),
-            }, "清理这些条目"),
+            }, "清理损坏条目"),
+          ),
+          h("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
+            invalidPresets.map((entry) =>
+              h("div", {
+                key: entry.key,
+                style: {
+                  padding: "8px 10px",
+                  borderRadius: "var(--dsw-radius-sm, 6px)",
+                  border: "1px solid var(--dsh-pe-border-soft)",
+                  background: "var(--dsh-pe-platform)",
+                },
+              },
+                h("span", { className: "dsh-pe-code-pill", style: { color: "var(--dsh-pe-ink)", fontWeight: 600 } }, entry.key),
+                h("div", { style: { fontSize: "12px", color: "var(--dsh-pe-muted)", marginTop: "4px" } }, entry.error || ""),
+              ),
+            ),
           ),
         );
       };
 
-      const renderCurrentView = () => {
+      // ── Tab 1: 预设库视图 ──
+      const renderPresetsView = () => {
         if (!doc) {
-          return h("p", { style: { color: THEME.muted, fontSize: "13px" } }, "正在读取预设…");
+          return h("div", { className: "dsh-pe-card" },
+            h("span", { style: { fontSize: "13px", color: "var(--dsh-pe-muted)" } }, "正在读取预设…"));
         }
 
         if (presetsList.length === 0) {
-          return h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
+          return h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } },
             renderInvalidPresets(),
-            h("div", { style: Object.assign({}, S.card, { alignItems: "center", padding: "48px 20px" }) },
-              h("div", { style: { fontSize: "36px", marginBottom: "8px" } }, "📝"),
-              h("p", { style: { color: THEME.ink, fontSize: "15px", fontWeight: 600, margin: "0 0 6px" } }, "暂无任何自定义预设"),
-              h("p", { style: { color: THEME.muted, fontSize: "13px", margin: "0 0 18px", textAlign: "center", maxWidth: "420px" } },
-                "点击下方按钮新建您的第一个专属预设，保存后可在聊天页面右上角一键切换，享受全套自定义提示词与配备工具。"),
-              h("button", { style: S.btnPrimary, onClick: handleOpenCreate }, "+ 新建预设"),
+            h("div", { className: "dsh-pe-card dsh-pe-empty" },
+              h("div", { className: "dsh-pe-empty-icon" }, h(Icon, { name: "layers", size: 22 })),
+              h("div", { style: { fontSize: "15px", fontWeight: 650, color: "var(--dsh-pe-ink)" } }, "还没有自定义预设"),
+              h("div", { style: { fontSize: "13px", color: "var(--dsh-pe-muted)", maxWidth: "430px", lineHeight: 1.6 } },
+                "创建你的第一个自定义预设：组合专属系统人格、请求级 user / assistant 预填充与工具集合，保存后即可在对话顶部切换。"),
+              h("div", { style: { display: "flex", gap: "8px", marginTop: "8px", flexWrap: "wrap", justifyContent: "center" } },
+                h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-primary", onClick: handleOpenCreate },
+                  h(Icon, { name: "plus", size: 14 }), "新建第一个预设"),
+                h("button", { type: "button", className: "dsh-pe-btn", onClick: handleImportClick },
+                  h(Icon, { name: "upload", size: 14 }), "导入 JSON 预设"),
+              ),
             ),
           );
         }
 
-        return h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
-          renderInvalidPresets(),
-          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-            h("span", { style: { fontSize: "13px", color: THEME.muted } }, `共 ${presetsList.length} 个已配置预设（已无缝同步至官方 Agent 自定义预设）`),
-          ),
-          h("div", {
-            style: {
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
-              gap: "14px",
-            },
-          },
-            presetsList.map((p) => {
-              const toolCount = (p.enabledTools || []).length;
-              const sysCount = (p.entries || []).filter((e) => e.role === "system").length;
-              const userCount = (p.entries || []).filter((e) => e.role === "user").length;
-              const asstCount = (p.entries || []).filter((e) => e.role === "assistant").length;
+        const q = presetQuery.trim().toLowerCase();
+        const filteredPresets = q
+          ? presetsList.filter((p) =>
+              (p.name || "").toLowerCase().includes(q) ||
+              (p.id || "").toLowerCase().includes(q) ||
+              (p.description || "").toLowerCase().includes(q))
+          : presetsList;
 
-              return h("div", {
-                key: p.id,
-                style: S.presetCard,
-                onClick: () => handleOpenEdit(p),
-              },
-                // 顶部标题与 ID
-                h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" } },
-                  h("div", null,
-                    h("div", { style: { fontSize: "15px", fontWeight: 650, color: THEME.ink } }, p.name || p.id),
-                    h("div", { style: { fontSize: "11px", color: THEME.muted, marginTop: "2px", fontFamily: "monospace" } }, "ID: " + p.id),
-                  ),
+        return h("div", { style: { display: "flex", flexDirection: "column", gap: "14px" } },
+          renderInvalidPresets(),
+
+          // 工具条
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
+            presetsList.length >= 2
+              ? h("div", { style: { position: "relative", flex: "1", maxWidth: "300px", minWidth: "200px" } },
                   h("span", {
-                    style: S.badge("rgba(59, 130, 246, 0.15)", THEME.accent),
-                  }, `${toolCount} 个工具`),
-                ),
-                // 默认模型绑定
-                p.model && p.model.provider && p.model.model
-                  ? h("div", { style: { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" } },
-                      h("span", { style: S.badge("rgba(245, 158, 11, 0.15)", THEME.warning) }, "默认模型"),
-                      h("code", { style: { fontSize: "11px", color: THEME.muted, fontFamily: "monospace", wordBreak: "break-all" } },
-                        p.model.provider + "/" + p.model.model + (p.model.reasoningEffort ? " · " + p.model.reasoningEffort : "")),
-                    )
-                  : null,
-                // 描述
-                p.description ? h("p", {
-                  style: {
-                    margin: 0,
-                    fontSize: "12px",
-                    color: THEME.muted,
-                    lineHeight: 1.5,
-                    maxHeight: "36px",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  },
-                }, p.description) : null,
-                // 结构标签
-                h("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" } },
-                  h("span", { style: S.badge("rgba(59, 130, 246, 0.12)", THEME.roleSys) }, `system: ${sysCount}`),
-                  h("span", { style: S.badge("rgba(16, 185, 129, 0.12)", THEME.roleUser) }, `user: ${userCount}`),
-                  h("span", { style: S.badge("rgba(139, 92, 246, 0.12)", THEME.roleAssistant) }, `assistant: ${asstCount}`),
-                  h("span", { style: { fontSize: "11px", color: THEME.dim, marginLeft: "auto" } }, `总计 ${(p.entries || []).length} 条`),
-                ),
-                // 卡片操作按钮行
-                h("div", {
-                  style: {
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    alignItems: "center",
-                    gap: "8px",
-                    marginTop: "4px",
-                    paddingTop: "8px",
-                    borderTop: "1px solid " + THEME.borderLight,
-                  },
-                  onClick: (e) => e.stopPropagation(),
-                },
-                  h("button", {
-                    style: Object.assign({}, S.btnSecondary, { padding: "4px 10px", fontSize: "12px" }),
-                    onClick: (e) => { e.stopPropagation(); handleOpenEdit(p); },
-                  }, "编辑"),
-                  h("button", {
-                    style: Object.assign({}, S.btnSecondary, { padding: "4px 10px", fontSize: "12px" }),
-                    onClick: (e) => { e.stopPropagation(); handleExportSingle(p.id, p.name); },
-                  }, "导出"),
-                  deleteConfirmId === p.id
-                    ? h("div", { style: { display: "inline-flex", gap: "4px", alignItems: "center" } },
-                      h("button", {
-                        style: Object.assign({}, S.btnDanger, { padding: "4px 8px", fontSize: "11px" }),
-                        onClick: (e) => { e.stopPropagation(); handleDelete(p.id); },
-                      }, "确认删除"),
-                      h("button", {
-                        style: Object.assign({}, S.btnSecondary, { padding: "4px 8px", fontSize: "11px" }),
-                        onClick: (e) => { e.stopPropagation(); setDeleteConfirmId(null); setDeleteImpact(null); },
-                      }, "取消"),
-                    )
-                    : h("button", {
-                      style: Object.assign({}, S.btnSecondary, { padding: "4px 10px", fontSize: "12px", color: THEME.danger }),
-                      onClick: (e) => { e.stopPropagation(); setDeleteConfirmId(p.id); loadDeleteImpact(p.id); },
-                    }, "删除"),
-                ),
-                deleteConfirmId === p.id && deleteImpact && deleteImpact.id === p.id
-                  ? h("div", { style: Object.assign({}, S.warningBanner, { fontSize: "12px", alignItems: "flex-start" }) },
-                      h("span", null,
-                        `⚠ 删除会同时清理 ${deleteImpact.rules.length} 条指向它的目录规则：`,
-                        deleteImpact.rules.map((rule) => rule.path).join("、"),
-                        deleteImpact.modelBinding ? "（并清除默认模型绑定）" : "",
-                      ),
-                    )
-                  : null,
-              );
-            }),
+                    style: {
+                      position: "absolute",
+                      left: "10px",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      color: "var(--dsh-pe-dim)",
+                      pointerEvents: "none",
+                      display: "inline-flex",
+                    },
+                  }, h(Icon, { name: "search", size: 14 })),
+                  h("input", {
+                    className: "dsh-pe-input",
+                    style: { paddingLeft: "32px", fontSize: "12.5px" },
+                    placeholder: "搜索预设名称、ID 或描述…",
+                    value: presetQuery,
+                    onChange: (e) => setPresetQuery(e.target.value),
+                  }),
+                )
+              : h("div"),
+            h("span", { style: { fontSize: "12px", color: "var(--dsh-pe-muted)" } },
+              q ? `匹配 ${filteredPresets.length} / ${presetsList.length} 个预设` : `共 ${presetsList.length} 个自定义预设`),
           ),
-          // 任意预设（自定义 + 官方内置）的默认模型绑定
-          (() => {
-            const rows = presetRoster || [];
-            if (rows.length === 0) return null;
-            return h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
-              h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" } },
-                h("div", null,
-                  h("span", { style: { fontSize: "14px", fontWeight: 650, color: THEME.ink } }, "默认模型与思考强度（任意预设）"),
-                  h("span", { style: { fontSize: "12px", color: THEME.muted, marginLeft: "8px" } }, "自定义预设和官方内置预设都可以绑定；官方定义只读"),
-                ),
-                h("button", { style: S.btnSecondary, onClick: loadModels }, "刷新模型目录"),
+
+          filteredPresets.length === 0
+            ? h("div", { className: "dsh-pe-card dsh-pe-empty", style: { padding: "28px 20px" } },
+                h("div", { style: { fontSize: "13px", color: "var(--dsh-pe-muted)" } }, `未找到匹配「${presetQuery}」的预设`),
+                h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-sm", onClick: () => setPresetQuery("") }, "清除筛选"),
+              )
+            : h("div", { className: "dsh-pe-preset-grid" },
+                filteredPresets.map((p) => {
+                  const toolCount = (p.enabledTools || []).length;
+                  const entries = p.entries || [];
+                  const sysCount = entries.filter((e) => e.role === "system").length;
+                  const userCount = entries.filter((e) => e.role === "user").length;
+                  const asstCount = entries.filter((e) => e.role === "assistant").length;
+                  const modelText = formatModelLabel(p.model);
+
+                  return h("div", {
+                    key: p.id,
+                    className: "dsh-pe-preset-card",
+                    onClick: () => handleOpenEdit(p),
+                  },
+                    // 头部
+                    h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" } },
+                      h("div", { style: { minWidth: 0, flex: 1 } },
+                        h("div", { style: { fontSize: "15px", fontWeight: 650, color: "var(--dsh-pe-ink)", wordBreak: "break-word" } },
+                          p.name || p.id),
+                        h("div", { style: { marginTop: "4px", display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                          h("span", { className: "dsh-pe-code-pill" }, p.id),
+                        ),
+                      ),
+                      h("span", { className: "dsh-pe-pill dsh-pe-pill-info" },
+                        h(Icon, { name: "wrench", size: 11 }), `${toolCount} 工具`),
+                    ),
+
+                    // 默认模型一行
+                    h("div", { style: { display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", minHeight: "20px" } },
+                      modelText
+                        ? h("span", { className: "dsh-pe-pill dsh-pe-pill-success", style: { maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" } },
+                            h(Icon, { name: "cpu", size: 11 }), modelText)
+                        : h("span", { style: { fontSize: "12px", color: "var(--dsh-pe-dim)" } }, "默认模型：跟随 DSH 全局默认"),
+                    ),
+
+                    // 描述
+                    p.description
+                      ? h("p", {
+                          className: "dsh-pe-clamp-2",
+                          style: { margin: 0, fontSize: "12.5px", color: "var(--dsh-pe-muted)", lineHeight: 1.5 },
+                        }, p.description)
+                      : null,
+
+                    // 条目统计 + 操作行
+                    h("div", {
+                      style: {
+                        marginTop: "auto",
+                        paddingTop: "10px",
+                        borderTop: "1px solid var(--dsh-pe-border-soft)",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                      },
+                      onClick: (e) => e.stopPropagation(),
+                    },
+                      h("div", { style: { display: "flex", gap: "5px", flexWrap: "wrap", alignItems: "center" } },
+                        h("span", { className: "dsh-pe-pill dsh-pe-pill-info" }, `sys ${sysCount}`),
+                        userCount > 0 ? h("span", { className: "dsh-pe-pill dsh-pe-pill-success" }, `user ${userCount}`) : null,
+                        asstCount > 0 ? h("span", { className: "dsh-pe-pill dsh-pe-pill-assistant" }, `asst ${asstCount}`) : null,
+                      ),
+                      h("div", { style: { display: "flex", gap: "4px", alignItems: "center" } },
+                        h("button", {
+                          type: "button",
+                          className: "dsh-pe-btn dsh-pe-btn-xs",
+                          onClick: (e) => { e.stopPropagation(); handleOpenEdit(p); },
+                        }, "编辑"),
+                        h("button", {
+                          type: "button",
+                          className: "dsh-pe-btn dsh-pe-btn-xs",
+                          onClick: (e) => { e.stopPropagation(); handleExportSingle(p.id, p.name); },
+                        }, "导出"),
+                        deleteConfirmId === p.id
+                          ? h("div", { style: { display: "inline-flex", gap: "4px" } },
+                              h("button", {
+                                type: "button",
+                                className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-danger",
+                                onClick: (e) => { e.stopPropagation(); handleDelete(p.id); },
+                              }, "确认删除"),
+                              h("button", {
+                                type: "button",
+                                className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-ghost",
+                                onClick: (e) => { e.stopPropagation(); setDeleteConfirmId(null); setDeleteImpact(null); },
+                              }, "取消"),
+                            )
+                          : h("button", {
+                              type: "button",
+                              className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-danger-text",
+                              onClick: (e) => { e.stopPropagation(); setDeleteConfirmId(p.id); loadDeleteImpact(p.id); },
+                            }, "删除"),
+                      ),
+                    ),
+
+                    deleteConfirmId === p.id && deleteImpact && deleteImpact.id === p.id
+                      ? h("div", {
+                          className: "dsh-pe-banner dsh-pe-banner-warn",
+                          style: { padding: "8px 10px", fontSize: "12px" },
+                          onClick: (e) => e.stopPropagation(),
+                        },
+                          h(Icon, { name: "alert", size: 14 }),
+                          h("span", null,
+                            `删除将一并清理 ${deleteImpact.rules.length} 条目录规则：`,
+                            deleteImpact.rules.map((rule) => rule.path).join("、"),
+                            deleteImpact.modelBinding ? "（含默认模型绑定）" : ""),
+                        )
+                      : null,
+                  );
+                }),
               ),
-              rows.map((row) => h(PresetModelRow, {
-                key: row.id,
-                preset: row,
-                providers: (modelCatalog && modelCatalog.providers) || [],
-                onSave: handleSavePresetModel,
-                disabled: modelBusy,
-              })),
-            );
-          })(),
         );
       };
 
-      // 渲染「项目默认」视图：按项目文件夹指定默认预设（总开关 + 规则）
+      // ── Tab 2: 默认模型绑定视图（自定义 + 官方内置） ──
+      const renderModelsView = () => {
+        const rows = presetRoster || [];
+        const providers = (modelCatalog && modelCatalog.providers) || [];
+        const catalogLoaded = Boolean(modelCatalog && modelCatalog.ok);
+        const catalogFailed = Boolean(modelCatalog && modelCatalog.ok === false);
+        const catalogEmpty = Boolean(catalogLoaded && providers.length === 0 && !modelBusy);
+        const defaultSelection = (modelCatalog && modelCatalog.default) || null;
+        const customRows = rows.filter((r) => r.source !== "official");
+        const officialRows = rows.filter((r) => r.source === "official");
+
+        return h("div", { style: { display: "flex", flexDirection: "column", gap: "16px" } },
+          // 顶部全局模型摘要卡片
+          h("div", { className: "dsh-pe-card", style: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" } },
+            h("div", { style: { flex: 1, minWidth: "240px" } },
+              h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                h("span", { className: "dsh-pe-section-title" }, "DSH 当前全局默认模型"),
+                defaultSelection
+                  ? h("span", { className: "dsh-pe-code-pill", style: { color: "var(--dsh-pe-ink)" } },
+                      formatModelLabel(defaultSelection))
+                  : h("span", { className: "dsh-pe-pill" }, modelBusy ? "读取中…" : "未设置或不可用"),
+              ),
+              h("div", { className: "dsh-pe-section-sub", style: { marginTop: "4px" } },
+                "为任意预设绑定首选上游模型与思考强度：新对话未手动改过模型时自动套用，用户手动改选后不会被覆盖。"),
+            ),
+            h("button", {
+              type: "button",
+              className: "dsh-pe-btn dsh-pe-btn-sm",
+              disabled: modelBusy,
+              onClick: loadModels,
+            }, h(Icon, { name: "refresh", size: 13 }), modelBusy ? "刷新中…" : "刷新模型目录"),
+          ),
+
+          catalogFailed
+            ? h("div", { className: "dsh-pe-banner dsh-pe-banner-warn" },
+                h(Icon, { name: "alert", size: 15 }),
+                h("span", null, "模型目录读取失败：" + (modelCatalog.error || "请检查 DSH 模型配置或点击「刷新模型目录」重试。")))
+            : null,
+          catalogEmpty
+            ? h("div", { className: "dsh-pe-banner dsh-pe-banner-info" },
+                h(Icon, { name: "info", size: 15 }),
+                h("span", null, "当前 DSH 未返回可用上游模型；请先在「模型」设置中配置 Provider 与凭据后点击「刷新模型目录」。"))
+            : null,
+
+          rows.length === 0
+            ? h("div", { className: "dsh-pe-card dsh-pe-empty", style: { padding: "32px 20px" } },
+                h("div", { style: { fontSize: "13px", color: "var(--dsh-pe-muted)" } }, "暂未读取到预设名册，请稍后刷新重试。"))
+            : null,
+
+          customRows.length > 0
+            ? h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+                h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+                  h("span", { className: "dsh-pe-section-title" }, `自定义预设 (${customRows.length})`),
+                  h("span", { className: "dsh-pe-section-sub" }, "提示词与工具可在「预设库」修改"),
+                ),
+                customRows.map((row) => h(PresetModelRow, {
+                  key: row.id,
+                  preset: row,
+                  providers,
+                  catalogLoaded,
+                  onSave: handleSavePresetModel,
+                  disabled: modelBusy,
+                })),
+              )
+            : null,
+
+          officialRows.length > 0
+            ? h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+                h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
+                  h("span", { className: "dsh-pe-section-title" }, `官方内置预设 (${officialRows.length})`),
+                  h("span", { className: "dsh-pe-section-sub" }, "官方定义只读，仅为其配置默认模型绑定"),
+                ),
+                officialRows.map((row) => h(PresetModelRow, {
+                  key: row.id,
+                  preset: row,
+                  providers,
+                  catalogLoaded,
+                  onSave: handleSavePresetModel,
+                  disabled: modelBusy,
+                })),
+              )
+            : null,
+        );
+      };
+
+      // ── Tab 3: 目录默认预设视图 ──
       const renderProjectsView = () => {
         if (!projectDraft) {
-          return h("p", { style: { color: THEME.muted, fontSize: "13px" } }, "正在读取项目默认预设…");
+          return h("div", { className: "dsh-pe-card" },
+            h("span", { style: { fontSize: "13px", color: "var(--dsh-pe-muted)" } }, "正在读取目录默认预设…"));
         }
+
         const info = projectInfo || {};
         const infoById = {};
         for (const row of Array.isArray(info.rules) ? info.rules : []) infoById[row.id] = row;
-        // 预设选项 = 当前 DSH 名册（自定义 + 官方内置）；名册为空时退回本地预设
+
         const rosterRows = Array.isArray(presetRoster) && presetRoster.length > 0
           ? presetRoster
-          : presetsList.map((p) => ({ id: p.id, name: p.name || p.id, source: "custom" }));
+          : presetsList.map((p) => ({ id: p.id, name: p.name || p.id, source: "custom", boundModel: p.model || null }));
         const presetOptions = rosterRows.map((row) => ({
           id: row.id,
           name: row.name || row.id,
           displayName: row.displayName || row.name || row.id,
-          displayDescription: row.displayDescription || row.description || "",
           source: row.source || "custom",
           broken: row.broken || null,
-          isDefault: row.isDefault === true,
           boundModel: row.boundModel || null,
         }));
-        const optionLabel = (option) =>
-          (option.source === "official" ? "【官方】" : "【自定义】") +
-          (option.displayName || option.name || option.id) +
-          "（" +
-          option.id +
-          "）" +
-          (option.broken ? " ⚠挂载失败" : "");
-        const checkbox = {
-          width: "16px",
-          height: "16px",
-          cursor: "pointer",
-          accentColor: THEME.accentFill,
-        };
-        const mono = {
-          fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-          fontSize: "12px",
-        };
-        const mutedText = { fontSize: "12px", color: THEME.muted };
+
+        const projectsDirty =
+          doc && doc.projectDefaults
+            ? normalizeProjectSnapshot(projectDraft) !== normalizeProjectSnapshot(doc.projectDefaults)
+            : false;
+
+        const diagApplied = (projectRuntime && Array.isArray(projectRuntime.applied)) ? projectRuntime.applied : [];
+        const diagSkipped = (projectRuntime && Array.isArray(projectRuntime.skipped)) ? projectRuntime.skipped : [];
+        const hasDiagnostics = diagApplied.length > 0 || diagSkipped.length > 0;
 
         const renderRule = (rule, index) => {
           const runtimeInfo = infoById[rule.id] || rule;
@@ -1297,80 +2029,78 @@ window.__ModuleLoader__.load({
               broken: null,
             });
           }
-          return h("div", {
-            key: rule.id || "rule-" + index,
-            style: Object.assign({}, S.card, { gap: "10px", padding: "14px 16px" }),
-          },
-            h("div", { style: { display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" } },
-              h("input", {
-                type: "checkbox",
-                style: checkbox,
+          const selected = options.find((option) => option.id === rule.presetId);
+          const bound = selected && selected.boundModel;
+
+          return h("div", { key: rule.id || "rule-" + index, className: "dsh-pe-card", style: { padding: "14px 16px", gap: "10px" } },
+            // 第一行：开关 + 路径输入 + 浏览文件夹 + 删除
+            h("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
+              h(CapsuleSwitch, {
                 checked: rule.enabled !== false,
-                title: "启用/停用这条规则",
-                onChange: (e) => updateProjectRule(index, { enabled: e.target.checked }),
+                title: "启用或停用这条目录规则",
+                onChange: (val) => updateProjectRule(index, { enabled: val }),
               }),
-              h("code", {
-                style: Object.assign({
-                  flex: 1,
-                  minWidth: "220px",
-                  color: THEME.ink,
-                  wordBreak: "break-all",
-                  background: "var(--dsw-alias-bg-layer-2, rgba(255,255,255,.05))",
-                  border: "1px solid " + THEME.borderLight,
-                  borderRadius: "6px",
-                  padding: "5px 8px",
-                }, mono),
-              }, rule.path || "（空路径）"),
-              h("button", {
-                style: Object.assign({}, S.btnDanger, { padding: "4px 10px", fontSize: "12px" }),
-                onClick: () => handleRemoveProjectRule(index),
-              }, "删除"),
-            ),
-            h("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" } },
-              h("span", { style: mutedText }, "目录"),
               h("input", {
-                style: Object.assign({}, S.input, { flex: 1, minWidth: "260px" }, mono),
+                className: "dsh-pe-input dsh-pe-mono",
+                style: { flex: 1, minWidth: "240px", fontSize: "12.5px" },
                 value: rule.path || "",
                 placeholder: "项目文件夹绝对路径",
                 onChange: (e) => updateProjectRule(index, { path: e.target.value }),
               }),
+              h("button", {
+                type: "button",
+                className: "dsh-pe-btn dsh-pe-btn-sm",
+                title: "浏览选择文件夹",
+                onClick: () => handlePickProjectDirectory(index),
+              }, h(Icon, { name: "folder", size: 13 }), "选择"),
+              h("button", {
+                type: "button",
+                className: "dsh-pe-btn dsh-pe-btn-sm dsh-pe-btn-danger-text",
+                title: "删除这条规则",
+                onClick: () => handleRemoveProjectRule(index),
+              }, h(Icon, { name: "trash", size: 13 })),
             ),
-            h("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" } },
-              h("span", { style: mutedText }, "默认预设"),
-              h("select", {
-                style: Object.assign({}, S.input, { flex: 1, minWidth: "220px" }),
-                value: rule.presetId || "",
-                onChange: (e) => updateProjectRule(index, { presetId: e.target.value }),
-              },
-                options.map((option) => h("option", { key: option.id, value: option.id },
-                  optionLabel(option))),
+
+            // 第二行：预设下拉 + 包含子文件夹
+            h("div", { style: { display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" } },
+              h("div", { style: { flex: 1, minWidth: "220px", display: "flex", alignItems: "center", gap: "8px" } },
+                h("span", { style: { fontSize: "12px", color: "var(--dsh-pe-muted)", whiteSpace: "nowrap" } }, "匹配预设"),
+                h("select", {
+                  className: "dsh-pe-select",
+                  value: rule.presetId || "",
+                  onChange: (e) => updateProjectRule(index, { presetId: e.target.value }),
+                }, renderGroupedPresetOptions(options)),
               ),
-              h("label", { style: Object.assign({}, mutedText, { display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }) },
-                h("input", {
-                  type: "checkbox",
-                  style: checkbox,
-                  checked: rule.subfolders !== false,
-                  onChange: (e) => updateProjectRule(index, { subfolders: e.target.checked }),
-                }),
-                "包含子文件夹",
-              ),
+              h(CapsuleSwitch, {
+                checked: rule.subfolders !== false,
+                label: "包含子文件夹",
+                onChange: (val) => updateProjectRule(index, { subfolders: val }),
+              }),
             ),
-            (() => {
-              const selected = options.find((option) => option.id === rule.presetId);
-              if (!selected) return null;
-              const bound = selected.boundModel;
-              return h("div", { style: { fontSize: "11px", color: THEME.muted, marginTop: "-4px" } },
-                bound
-                  ? "该预设默认模型：" + bound.provider + "/" + bound.model + (bound.reasoningEffort ? " · " + bound.reasoningEffort : "") + "（用户手动改过模型后不覆盖）"
-                  : "该预设未绑定默认模型；在上方「默认模型与思考强度」区域可以为它设置。");
-            })(),
-            missingPreset || notRegistered || brokenPreset || missingPath
-              ? h("div", { style: Object.assign({}, S.warningBanner, { fontSize: "12px", alignItems: "flex-start" }) },
+
+            // 第三行：联动默认模型摘要
+            selected
+              ? h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap", fontSize: "12px", color: "var(--dsh-pe-muted)" } },
+                  bound
+                    ? h("span", null, "联动默认模型：", h("code", { className: "dsh-pe-code-pill" }, formatModelLabel(bound)))
+                    : h("span", { style: { color: "var(--dsh-pe-dim)" } }, "该预设未绑定默认模型（保持 DSH 当前默认或用户手选）"),
+                  h("button", {
+                    type: "button",
+                    className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-ghost",
+                    style: { color: "var(--dsh-pe-info)" },
+                    onClick: () => { setView("models"); loadModels(); },
+                  }, "去配置默认模型 →"),
+                )
+              : null,
+
+            (missingPreset || notRegistered || brokenPreset || missingPath)
+              ? h("div", { className: "dsh-pe-banner dsh-pe-banner-warn", style: { padding: "7px 10px", fontSize: "12px" } },
+                  h(Icon, { name: "alert", size: 14 }),
                   h("span", null,
-                    missingPreset ? "⚠ 预设已不存在，本规则不会生效（回退 DSH 默认预设）。 " : "",
-                    brokenPreset ? "⚠ 预设当前挂载失败（broken），本规则不会生效。 " : "",
-                    notRegistered ? "⚠ 预设当前未注册成功，本规则不会生效。 " : "",
-                    missingPath ? "⚠ 该目录当前不存在；首次在该目录新建会话时 DSH 会自动创建它。" : "",
+                    missingPreset ? "所选预设已不存在，本规则不会生效。 " : "",
+                    brokenPreset ? "所选预设挂载失败（broken），本规则不会生效。 " : "",
+                    notRegistered ? "所选预设当前未注册成功，本规则不会生效。 " : "",
+                    missingPath ? "该目录当前不存在；首次在此目录建会话时 DSH 会创建它。" : "",
                   ),
                 )
               : null,
@@ -1378,803 +2108,828 @@ window.__ModuleLoader__.load({
         };
 
         return h("div", { style: { display: "flex", flexDirection: "column", gap: "16px" } },
-          // 总开关与说明
-          h("div", { style: S.card },
-            h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" } },
-              h("div", { style: { flex: 1, minWidth: "260px" } },
-                h("div", { style: { fontSize: "15px", fontWeight: 650, color: THEME.ink } }, "按项目文件夹使用默认预设"),
-                h("div", { style: { fontSize: "12px", color: THEME.muted, marginTop: "4px", lineHeight: 1.6 } },
-                  "开启后，新建会话会读取会话的工作目录；命中规则时自动切换到该文件夹指定的预设（只在会话开始第一轮之前生效）。",
-                  "本功能不会修改 DSH 官方默认预设；如果用户在新会话顶部手动选择了别的预设，以用户选择为准。"),
+          // 总开关卡片
+          h("div", { className: "dsh-pe-card" },
+            h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "14px", flexWrap: "wrap" } },
+              h("div", { style: { flex: 1, minWidth: "250px" } },
+                h("div", { className: "dsh-pe-section-title", style: { fontSize: "15px" } }, "按项目文件夹自动切换默认预设"),
+                h("div", { className: "dsh-pe-section-sub", style: { marginTop: "4px" } },
+                  "新建空白会话时根据工作目录匹配预设（仅在首轮开始前生效）；不修改 DSH 全局默认，用户在对话顶部手选的预设永远优先。"),
               ),
-              h("button", {
-                style: projectDraft.enabled ? S.btnPrimary : S.btnSecondary,
-                onClick: () => setProjectDraft((prev) => ({ ...(prev || { rules: [] }), enabled: !(prev && prev.enabled) })),
-              }, projectDraft.enabled ? "总开关：已开启" : "总开关：已关闭"),
+              h(CapsuleSwitch, {
+                checked: projectDraft.enabled,
+                label: projectDraft.enabled ? "已开启" : "已关闭",
+                onChange: (val) => setProjectDraft((prev) => ({ ...(prev || { rules: [] }), enabled: val })),
+              }),
             ),
-            h("div", { style: { display: "flex", gap: "18px", flexWrap: "wrap", fontSize: "12px", color: THEME.muted } },
-              h("span", null, "DSH 当前默认预设：", h("b", { style: { color: THEME.ink } }, (info.officialDefaultName ? info.officialDefaultName + "（" + info.officialDefaultPreset + "）" : null) || info.officialDefaultPreset || "（未知）")),
-              h("span", null, "规则数量：" + projectDraft.rules.length),
-              h("span", null, "匹配方式：文件夹本身及其所有子文件夹（就近优先；Windows 不区分大小写）"),
+            h("div", {
+              style: {
+                display: "flex",
+                gap: "16px",
+                flexWrap: "wrap",
+                fontSize: "12px",
+                color: "var(--dsh-pe-muted)",
+                padding: "9px 12px",
+                borderRadius: "var(--dsw-radius-md, 8px)",
+                background: "var(--dsh-pe-platform)",
+              },
+            },
+              h("span", null, "DSH 全局默认预设：",
+                h("strong", { style: { color: "var(--dsh-pe-ink)" } },
+                  (info.officialDefaultName ? `${info.officialDefaultName} (${info.officialDefaultPreset})` : info.officialDefaultPreset) || "未知")),
+              h("span", null, "当前规则数：" + projectDraft.rules.length),
+              h("span", null, "优先级：最深命中路径优先（Windows 不区分大小写）"),
             ),
           ),
-          // 新增规则
-          h("div", { style: S.card },
-            h("div", { style: { fontSize: "14px", fontWeight: 600, color: THEME.ink } }, "新增规则"),
+
+          // 新增规则卡片
+          h("div", { className: "dsh-pe-card" },
+            h("div", { className: "dsh-pe-section-title" }, "新增目录规则"),
             h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" } },
               h("input", {
-                style: Object.assign({}, S.input, { flex: 1, minWidth: "280px" }, mono),
-                placeholder: "项目文件夹绝对路径，例如 C:\\Users\\Td\\Desktop\\AiWork\\projects\\foo",
+                className: "dsh-pe-input dsh-pe-mono",
+                style: { flex: 1, minWidth: "260px", fontSize: "12.5px" },
+                placeholder: "输入或选择项目文件夹绝对路径，例如 C:\\Projects\\my-app",
                 value: newRule.path,
                 onChange: (e) => setNewRule((prev) => ({ ...prev, path: e.target.value })),
               }),
-              h("button", { style: S.btnSecondary, onClick: handlePickProjectDirectory }, "选择文件夹"),
+              h("button", { type: "button", className: "dsh-pe-btn", onClick: () => handlePickProjectDirectory(null) },
+                h(Icon, { name: "folder", size: 14 }), "选择文件夹"),
             ),
-            h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" } },
+            h("div", { style: { display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" } },
               h("select", {
-                style: Object.assign({}, S.input, { flex: 1, minWidth: "220px" }),
+                className: "dsh-pe-select",
+                style: { flex: 1, minWidth: "220px" },
                 value: newRule.presetId,
                 onChange: (e) => setNewRule((prev) => ({ ...prev, presetId: e.target.value })),
               },
-                h("option", { value: "" }, "选择预设…"),
-                presetOptions.map((option) => h("option", { key: option.id, value: option.id },
-                  optionLabel(option))),
+                h("option", { value: "" }, "选择目标预设…"),
+                renderGroupedPresetOptions(presetOptions),
               ),
-              h("label", { style: { display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: THEME.muted } },
-                h("input", {
-                  type: "checkbox",
-                  style: checkbox,
-                  checked: newRule.enabled !== false,
-                  onChange: (e) => setNewRule((prev) => ({ ...prev, enabled: e.target.checked })),
-                }),
-                "加入后启用",
-              ),
-              h("button", { style: S.btnPrimary, onClick: handleAddProjectRule }, "+ 加入规则"),
+              h(CapsuleSwitch, {
+                checked: newRule.subfolders !== false,
+                label: "包含子文件夹",
+                onChange: (val) => setNewRule((prev) => ({ ...prev, subfolders: val })),
+              }),
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-primary", onClick: handleAddProjectRule },
+                h(Icon, { name: "plus", size: 14 }), "添加到草稿"),
             ),
-            presetOptions.length === 0
-              ? h("div", { style: Object.assign({}, S.warningBanner, { fontSize: "12px" }) },
-                  "还没有自定义预设。请先在「当前预设」里新建或导入预设，再配置项目规则。")
-              : null,
           ),
-          // 规则列表
-          h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
-            h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
-              h("span", { style: { fontSize: "13px", color: THEME.muted } }, `规则列表（${projectDraft.rules.length} 条，保存后才写入磁盘）`),
+
+          // 规则列表头 + 保存栏
+          h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+            h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
+              h("div", { style: { display: "flex", alignItems: "center", gap: "8px" } },
+                h("span", { className: "dsh-pe-section-title" }, `规则列表 (${projectDraft.rules.length})`),
+                projectsDirty
+                  ? h("span", { className: "dsh-pe-pill dsh-pe-pill-warn" },
+                      h("span", { className: "dsh-pe-dot is-warn" }), "有未保存更改")
+                  : null,
+              ),
               h("div", { style: { display: "flex", gap: "8px" } },
-                h("button", { style: S.btnSecondary, onClick: loadProjects }, "刷新"),
+                h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-sm", onClick: loadProjects },
+                  h(Icon, { name: "refresh", size: 13 }), "重置/刷新"),
                 h("button", {
-                  style: Object.assign({}, S.btnPrimary, projectBusy ? { opacity: 0.6, cursor: "default" } : {}),
+                  type: "button",
+                  className: "dsh-pe-btn dsh-pe-btn-sm dsh-pe-btn-primary",
                   disabled: projectBusy,
                   onClick: handleSaveProjects,
-                }, projectBusy ? "保存中…" : "保存设置"),
+                }, h(Icon, { name: "check", size: 13 }), projectBusy ? "保存中…" : "保存设置"),
               ),
             ),
+
             projectDraft.rules.length === 0
-              ? h("div", { style: Object.assign({}, S.card, { alignItems: "center", padding: "32px 20px" }) },
-                  h("p", { style: { color: THEME.muted, fontSize: "13px", margin: 0 } },
-                    "暂无规则。添加后，只有这些文件夹里的新会话会使用指定预设；其它目录仍用 DSH 官方默认。"),
-                )
+              ? h("div", { className: "dsh-pe-card dsh-pe-empty", style: { padding: "28px 20px" } },
+                  h("div", { style: { fontSize: "13px", color: "var(--dsh-pe-muted)" } },
+                    "暂无目录规则。添加并保存后，对应目录下新建的会话将自动切换到指定预设。"))
               : projectDraft.rules.map(renderRule),
           ),
-          // 最近生效记录（诊断）
-          projectRuntime && (((projectRuntime.applied || []).length > 0) || ((projectRuntime.skipped || []).length > 0))
-            ? h("div", { style: S.card },
-                h("div", { style: { fontSize: "14px", fontWeight: 600, color: THEME.ink } }, "最近生效记录（诊断）"),
-                (projectRuntime.applied || []).slice(0, 6).map((row, i) =>
-                  h("div", { key: "applied-" + i, style: { fontSize: "12px", color: THEME.success, wordBreak: "break-all" } },
-                    "✔ " + row.cwd + " → " + row.presetId + "（" + new Date(row.time).toLocaleString() + "）")),
-                (projectRuntime.skipped || []).slice(0, 6).map((row, i) =>
-                  h("div", { key: "skipped-" + i, style: { fontSize: "12px", color: THEME.muted, wordBreak: "break-all" } },
-                    "– " + (row.cwd || "") + "：" + row.reason)),
+
+          // 诊断记录（可折叠）
+          hasDiagnostics
+            ? h("div", { className: "dsh-pe-card", style: { padding: "12px 16px" } },
+                h("div", {
+                  style: { display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" },
+                  onClick: () => setShowDiagnostics((v) => !v),
+                },
+                  h("div", { style: { display: "flex", alignItems: "center", gap: "8px" } },
+                    h("span", { className: "dsh-pe-section-title" }, "最近生效记录（诊断）"),
+                    h("span", { className: "dsh-pe-pill" }, `命中 ${diagApplied.length} / 跳过 ${diagSkipped.length}`),
+                  ),
+                  h(Icon, { name: showDiagnostics ? "up" : "down", size: 15 }),
+                ),
+                showDiagnostics
+                  ? h("div", { style: { display: "flex", flexDirection: "column", gap: "6px", fontSize: "12px" } },
+                      diagApplied.slice(0, 8).map((row, i) =>
+                        h("div", { key: "applied-" + i, className: "dsh-pe-mono", style: { color: "var(--dsh-pe-success)", wordBreak: "break-all" } },
+                          `+ ${row.cwd} -> ${row.presetId} (${new Date(row.time).toLocaleString()})`)),
+                      diagSkipped.slice(0, 8).map((row, i) =>
+                        h("div", { key: "skipped-" + i, className: "dsh-pe-mono", style: { color: "var(--dsh-pe-muted)", wordBreak: "break-all" } },
+                          `- ${row.cwd || "(no cwd)"}: ${row.reason}`)),
+                    )
+                  : null,
               )
             : null,
         );
       };
 
-      // 渲染「预设说明」弹窗：预设规则 + 当前可用变量 + 官方提示词注入规则（简版）
+      // ── 弹窗 1：「预设说明」（DSH 0.3.0-rc.1 已核对） ──
       const renderVariablesModal = () => {
         if (!showVariablesModal) return null;
 
-        const variableCard = (code, label, desc) =>
+        const infoBlock = (title, accentColor, children) =>
           h("div", {
-            style: {
-              padding: "12px 14px",
-              borderRadius: "8px",
-              border: "1px solid " + THEME.border,
-              background: THEME.panel,
-            },
+            className: "dsh-pe-card",
+            style: { padding: "13px 15px", gap: "8px", borderLeftWidth: "3px", borderLeftColor: accentColor },
           },
-            h("div", { style: { display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" } },
-              h("code", { style: { color: THEME.accent, fontWeight: 700, fontSize: "13px" } }, code),
-              h("span", { style: S.badge("rgba(59, 130, 246, 0.12)", THEME.accent) }, label),
-            ),
-            h("div", { style: { fontSize: "12px", color: THEME.muted, lineHeight: 1.6 } }, desc),
+            h("div", { style: { fontSize: "13.5px", fontWeight: 650, color: "var(--dsh-pe-ink)" } }, title),
+            children,
           );
 
-        const ruleCard = (title, lines, accentColor) =>
-          h("div", {
-            style: {
-              padding: "12px 14px",
-              borderRadius: "8px",
-              border: "1px solid " + THEME.border,
-              background: THEME.panel,
-              borderLeft: "3px solid " + accentColor,
-            },
-          },
-            h("div", { style: { fontSize: "13px", fontWeight: 700, color: THEME.ink, marginBottom: "4px" } }, title),
-            lines.map((line, i) =>
-              h("div", { key: i, style: { fontSize: "12px", color: THEME.muted, lineHeight: 1.65 } }, line),
-            ),
-          );
+        const runtimeContextTags = [
+          "当前工作目录（working-directory-context）",
+          "当前执行宿主（tool-exec-host）",
+          "当前时间与时区（time-context）",
+          "沙箱与审批策略（sandbox / approval）",
+          "子代理身份与调用深度",
+          "插件 CLI / Harness 开发环境",
+          "时间线状态（timeline）",
+          "按需加载的 AGENTS.md 与技能列表",
+        ];
 
         return h("div", {
-          style: S.modalOverlay,
+          className: "dsh-pe-modal-overlay",
           onClick: () => setShowVariablesModal(false),
         },
           h("div", {
-            style: S.modalContent,
+            className: "dsh-pe-modal",
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-label": "预设说明",
             onClick: (e) => e.stopPropagation(),
           },
-            // 头部
-            h("div", {
-              style: {
-                padding: "16px 20px",
-                borderBottom: "1px solid " + THEME.border,
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              },
-            },
-              h("h3", { style: { margin: 0, fontSize: "16px", fontWeight: 650 } }, "预设说明（变量与提示词注入）"),
+            h("div", { className: "dsh-pe-modal-head" },
+              h("div", null,
+                h("h3", { style: { margin: 0, fontSize: "16px", fontWeight: 650 } }, "预设说明（模板变量、注入机制与压缩）"),
+                h("p", { style: { margin: "3px 0 0", fontSize: "12px", color: "var(--dsh-pe-muted)" } },
+                  "已按 DeepSeek Harness 0.3.0-rc.1 源码核对。"),
+              ),
               h("button", {
-                style: Object.assign({}, S.btnSecondary, { padding: "4px 10px", fontSize: "12px" }),
+                type: "button",
+                className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-ghost",
                 onClick: () => setShowVariablesModal(false),
-              }, "✕ 关闭"),
+              }, h(Icon, { name: "close", size: 15 })),
             ),
-            // 内容区域
-            h("div", {
-              style: {
-                padding: "18px 20px",
-                overflowY: "auto",
-                display: "flex",
-                flexDirection: "column",
-                gap: "12px",
-              },
-            },
-              // 顶端核心警示
-              h("div", { style: S.warningBanner },
-                h("span", { style: { fontSize: "18px", flexShrink: 0 } }, "⚠️"),
+
+            h("div", { className: "dsh-pe-modal-body" },
+              h("div", { className: "dsh-pe-banner dsh-pe-banner-warn" },
+                h(Icon, { name: "alert", size: 16 }),
                 h("div", null,
-                  h("strong", null, "严格解析："),
-                  " system 里的 {{...}} 由 DSH 核心在每次请求前解析。写错变量名、写了不支持的变量（例如 {{cwd}}），都会让整个预设报错、会话不可用。保存时本插件会先校验。",
+                  h("strong", null, "严格变量解析（保存前会自动校验）："),
+                  "system 中的 {{...}} 会在每次请求组装系统提示词时严格求值。仅允许全小写命名；未注册变量（如 {{cwd}}）、空括号 {{}}、空格或嵌套花括号（如 {{foo {bar}}}）都会导致整套预设报错不可用。单独的 {{（全文后续无 }}）则按普通文本保留。",
                 ),
               ),
 
-              ruleCard("预设是什么", [
-                "预设 = 这个会话专属的“插件套餐”：system 变成角色设定，user/assistant 是每轮注入的引导，勾选的工具决定 AI 能做什么。",
-                "保存后会注册成官方 Agent 自定义预设，出现在官方设置页和聊天右上角的预设选择器中；system 为空则沿用部署默认人格。",
-              ], THEME.roleSys),
-
-              ruleCard("三种条目怎么生效", [
-                "system：作为该预设的 persona 系统提示词，替换部署默认人格；不会被上下文压缩。",
-                "user：每轮请求前注入的引导消息；不进对话记录，也不会被压缩。",
-                "assistant：每轮请求前注入的“AI 已说过的话”；同样不进对话记录。",
-              ], THEME.roleUser),
-
-              h("div", { style: { fontSize: "13px", fontWeight: 700, color: THEME.ink, marginTop: "2px" } },
-                "system 里目前可以用的 {{}} 变量（只有两个）"),
-              h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
-                variableCard("{{model}}", "模型型号", "当前会话实际使用的模型名，例如 deepseek-flash。"),
-                variableCard("{{provider}}", "服务商 / 适配器", "当前模型的服务商标识，例如 deepseek-account、bendi-api。"),
+              // 两个支持的变量
+              infoBlock("system 可用的 {{}} 模板变量（DSH 核心仅注册以下 2 个）", "var(--dsh-pe-info)",
+                h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "8px" } },
+                  h("div", { style: { padding: "10px 12px", borderRadius: "var(--dsw-radius-md, 8px)", background: "var(--dsh-pe-platform)", border: "1px solid var(--dsh-pe-border-soft)" } },
+                    h("div", { style: { display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" } },
+                      h("code", { className: "dsh-pe-mono", style: { fontWeight: 700, color: "var(--dsh-pe-info)", fontSize: "13px" } }, "{{model}}"),
+                      h("span", { className: "dsh-pe-pill dsh-pe-pill-info" }, "当前模型 ID"),
+                    ),
+                    h("div", { style: { fontSize: "12px", color: "var(--dsh-pe-muted)", lineHeight: 1.5 } },
+                      "替换为当前会话实际选中的模型 ID，例如 deepseek-flash。"),
+                  ),
+                  h("div", { style: { padding: "10px 12px", borderRadius: "var(--dsw-radius-md, 8px)", background: "var(--dsh-pe-platform)", border: "1px solid var(--dsh-pe-border-soft)" } },
+                    h("div", { style: { display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" } },
+                      h("code", { className: "dsh-pe-mono", style: { fontWeight: 700, color: "var(--dsh-pe-info)", fontSize: "13px" } }, "{{provider}}"),
+                      h("span", { className: "dsh-pe-pill dsh-pe-pill-info" }, "上游 Provider"),
+                    ),
+                    h("div", { style: { fontSize: "12px", color: "var(--dsh-pe-muted)", lineHeight: 1.5 } },
+                      "替换为当前模型的上游标识，例如 deepseek-account、cpa。"),
+                  ),
+                ),
               ),
 
-              ruleCard("官方提示词注入规则（简版）", [
-                "1. 系统提示词、persona、工具说明不会被上下文压缩。",
-                "2. 工作目录、当前时间、沙箱 / 审批策略、Harness 路径、GUI 地址等是“运行时上下文”，由系统自动注入并维护，不需要写变量。",
-                "3. user / assistant 条目是请求级注入：不进日志，所以不会被压缩，也不会出现在对话记录里。",
-                "4. AGENTS.md 与技能目录按需注入，不走 system 提示词。",
-              ], THEME.warning),
+              // 运行时自动注入上下文
+              infoBlock("无需写 {{}}：DSH 自动注入的运行时上下文", "var(--dsh-pe-success)",
+                h("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
+                  runtimeContextTags.map((tag) =>
+                    h("span", { key: tag, className: "dsh-pe-pill", style: { fontWeight: 500 } }, tag)),
+                ),
+              ),
+
+              // 消息角色与压缩关系
+              infoBlock("三种条目的作用域、顺序与上下文压缩（Compaction）", "var(--dsh-pe-assistant)",
+                h("div", { style: { display: "flex", flexDirection: "column", gap: "6px", fontSize: "12.5px", color: "var(--dsh-pe-muted)", lineHeight: 1.6 } },
+                  h("div", null, h("strong", { style: { color: "var(--dsh-pe-ink)" } }, "1. system（系统提示词）："),
+                    "进入 DSH Persona 系统域。DSH 压缩器在计算可压缩范围时永久跳过第 0 条系统消息，因此 ",
+                    h("strong", { style: { color: "var(--dsh-pe-ink)" } }, "system 永远不会被压缩"),
+                    "，且计入 tokenMeter；若留空则沿用 DSH 默认人格。"),
+                  h("div", null, h("strong", { style: { color: "var(--dsh-pe-ink)" } }, "2. user / assistant（请求级上下文预填充）："),
+                    "仅在主模型调用时实时插入在所有前导 system 消息之后、会话历史/摘要之前。",
+                    h("strong", { style: { color: "var(--dsh-pe-ink)" } }, "不写入会话日志，也不会被上下文压缩掉"),
+                    "；后台压缩摘要请求（purpose=compaction）会自动跳过注入，压缩完成后下一轮主对话依旧会自动在场。"),
+                  h("div", null, h("strong", { style: { color: "var(--dsh-pe-ink)" } }, "3. 长度建议："),
+                    "因为 user / assistant 预填充不经过会话日志，DSH 的 tokenMeter 不会把它们计入自动压缩阈值；建议将较长的规范放进 system，将 user / assistant 预填充保持精简。"),
+                ),
+              ),
 
               h("div", {
                 style: {
-                  padding: "12px 14px",
-                  borderRadius: "8px",
-                  background: "rgba(255,255,255,.025)",
-                  border: "1px dashed " + THEME.border,
+                  padding: "11px 13px",
+                  borderRadius: "var(--dsw-radius-md, 8px)",
+                  background: "var(--dsh-pe-platform)",
+                  border: "1px dashed var(--dsh-pe-border)",
                   fontSize: "12px",
-                  color: THEME.dim,
+                  color: "var(--dsh-pe-muted)",
                   lineHeight: 1.6,
                 },
               },
-                "示例（只写在 system 里）：",
-                h("div", { style: { fontFamily: "monospace", color: THEME.ink, marginTop: "6px", whiteSpace: "pre-wrap" } },
-                  "你是一个运行在 {{provider}} 平台、由 {{model}} 模型驱动的专业编程助手。请协助用户分析和解决代码问题。",
-                ),
-                h("div", { style: { marginTop: "6px" } },
-                  "注意：当前工作目录、时间等信息由系统自动告诉模型，不需要也不支持 {{cwd}}。",
-                ),
+                "示例（写在 system 条目中）：",
+                h("div", { className: "dsh-pe-mono", style: { color: "var(--dsh-pe-ink)", marginTop: "5px", whiteSpace: "pre-wrap" } },
+                  "当前模型为 {{model}}（Provider: {{provider}}）。请直接给出结论与可执行方案，避免空泛总结。"),
               ),
             ),
-            // 底部
-            h("div", {
-              style: {
-                padding: "12px 20px",
-                borderTop: "1px solid " + THEME.border,
-                display: "flex",
-                justifyContent: "flex-end",
-              },
-            },
-              h("button", {
-                style: S.btnPrimary,
-                onClick: () => setShowVariablesModal(false),
-              }, "我知道了"),
+
+            h("div", { className: "dsh-pe-modal-foot", style: { justifyContent: "flex-end" } },
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-primary", onClick: () => setShowVariablesModal(false) },
+                "我知道了"),
             ),
           ),
         );
       };
 
-      // 渲染 AI 工具配备弹窗
+      // ── 弹窗 2：「AI 工具配备」 ──
       const renderToolsModal = () => {
         if (!showToolsModal || !draft) return null;
         const currentEnabled = new Set(draft.enabledTools || []);
+        const q = toolQuery.trim().toLowerCase();
+        const filteredTools = q
+          ? allTools.filter((t) =>
+              (t.name || "").toLowerCase().includes(q) ||
+              (t.id || "").toLowerCase().includes(q) ||
+              (t.description || "").toLowerCase().includes(q) ||
+              (t.category || "").toLowerCase().includes(q))
+          : allTools;
 
         const categories = {};
-        for (const t of allTools) {
+        for (const t of filteredTools) {
           const cat = t.category || "常用工具";
           if (!categories[cat]) categories[cat] = [];
           categories[cat].push(t);
         }
 
+        const selectRecommended = () => {
+          updateDraftField("enabledTools", allTools.filter((t) => t.defaultEnabled).map((t) => t.id));
+        };
+        const clearOptional = () => {
+          updateDraftField("enabledTools", []);
+        };
+
         return h("div", {
-          style: S.modalOverlay,
+          className: "dsh-pe-modal-overlay",
           onClick: () => setShowToolsModal(false),
         },
           h("div", {
-            style: S.modalContent,
+            className: "dsh-pe-modal",
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-label": "AI 工具配备",
             onClick: (e) => e.stopPropagation(),
           },
-            // 弹窗头部
-            h("div", {
-              style: {
-                padding: "16px 20px",
-                borderBottom: "1px solid " + THEME.border,
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              },
-            },
+            h("div", { className: "dsh-pe-modal-head" },
               h("div", null,
                 h("h3", { style: { margin: 0, fontSize: "16px", fontWeight: 650 } }, "AI 工具配备"),
-                h("p", { style: { margin: "4px 0 0", fontSize: "12px", color: THEME.muted } }, "选择该预设会话要挂载的官方工具插件；名称与说明优先使用官方中文文案。DSH 自带工具会在下方自动过滤。"),
+                h("p", { style: { margin: "3px 0 0", fontSize: "12px", color: "var(--dsh-pe-muted)" } },
+                  "勾选该预设挂载的官方工具插件；其它第三方插件提供的工具已自动过滤官方内置项并在底部展示。"),
               ),
               h("button", {
-                style: Object.assign({}, S.btnSecondary, { padding: "4px 10px", fontSize: "12px" }),
+                type: "button",
+                className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-ghost",
                 onClick: () => setShowToolsModal(false),
-              }, "✕ 关闭"),
+              }, h(Icon, { name: "close", size: 15 })),
             ),
-            // 弹窗列表区域
+
+            // 搜索与快捷操作条
             h("div", {
               style: {
-                padding: "16px 20px",
-                overflowY: "auto",
-                flex: 1,
+                padding: "10px 20px",
+                borderBottom: "1px solid var(--dsh-pe-border-soft)",
                 display: "flex",
-                flexDirection: "column",
-                gap: "16px",
+                gap: "8px",
+                alignItems: "center",
+                flexWrap: "wrap",
+                background: "var(--dsh-pe-platform)",
               },
             },
-              Object.entries(categories).map(([catName, tools]) => {
-                return h("div", { key: catName, style: { display: "flex", flexDirection: "column", gap: "8px" } },
-                  h("div", { style: { fontSize: "12px", fontWeight: 700, color: THEME.accent, letterSpacing: "0.03em" } }, catName),
-                  h("div", {
-                    style: {
-                      display: "grid",
-                      gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-                      gap: "8px",
-                    },
+              h("div", { style: { position: "relative", flex: 1, minWidth: "180px" } },
+                h("span", {
+                  style: {
+                    position: "absolute",
+                    left: "10px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "var(--dsh-pe-dim)",
+                    pointerEvents: "none",
+                    display: "inline-flex",
                   },
-                    tools.map((tool) => {
-                      const isChecked = currentEnabled.has(tool.id);
-                      return h("label", {
-                        key: tool.id,
-                        style: {
-                          display: "flex",
-                          alignItems: "flex-start",
-                          gap: "10px",
-                          padding: "10px 12px",
-                          borderRadius: "8px",
-                          border: "1px solid " + (isChecked ? THEME.accent : THEME.border),
-                          background: isChecked ? "rgba(59, 130, 246, 0.08)" : THEME.panel,
-                          cursor: "pointer",
-                          transition: "all 0.15s",
-                        },
-                      },
-                        h("input", {
-                          type: "checkbox",
-                          checked: isChecked,
-                          onChange: () => toggleTool(tool.id),
-                          style: { marginTop: "3px" },
+                }, h(Icon, { name: "search", size: 13 })),
+                h("input", {
+                  className: "dsh-pe-input",
+                  style: { paddingLeft: "30px", paddingTop: "6px", paddingBottom: "6px", fontSize: "12.5px" },
+                  placeholder: "搜索工具名称、ID 或分类…",
+                  value: toolQuery,
+                  onChange: (e) => setToolQuery(e.target.value),
+                }),
+              ),
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs", onClick: selectRecommended }, "恢复推荐"),
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-ghost", onClick: clearOptional }, "全部取消"),
+            ),
+
+            h("div", { className: "dsh-pe-modal-body" },
+              Object.keys(categories).length === 0
+                ? h("div", { style: { fontSize: "13px", color: "var(--dsh-pe-muted)", textAlign: "center", padding: "24px 0" } },
+                    `没有匹配「${toolQuery}」的工具`)
+                : Object.entries(categories).map(([catName, tools]) =>
+                    h("div", { key: catName, style: { display: "flex", flexDirection: "column", gap: "8px" } },
+                      h("div", { style: { fontSize: "12px", fontWeight: 650, color: "var(--dsh-pe-info)", letterSpacing: "0.02em" } }, catName),
+                      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))", gap: "8px" } },
+                        tools.map((tool) => {
+                          const isChecked = currentEnabled.has(tool.id);
+                          return h("label", {
+                            key: tool.id,
+                            className: "dsh-pe-tool-item" + (isChecked ? " is-checked" : ""),
+                          },
+                            h("input", {
+                              type: "checkbox",
+                              checked: isChecked,
+                              onChange: () => toggleTool(tool.id),
+                              style: { marginTop: "3px", accentColor: "var(--dsh-pe-info)", cursor: "pointer" },
+                            }),
+                            h("div", { style: { flex: 1, minWidth: 0 } },
+                              h("div", { style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                                h("span", { style: { fontSize: "13px", fontWeight: 600, color: "var(--dsh-pe-ink)" } }, tool.name),
+                                tool.isOfficial ? h("span", { className: "dsh-pe-pill" }, "官方") : null,
+                              ),
+                              h("div", { style: { fontSize: "11.5px", color: "var(--dsh-pe-muted)", marginTop: "3px", lineHeight: 1.45 } },
+                                tool.description),
+                            ),
+                          );
                         }),
-                        h("div", { style: { flex: 1, minWidth: 0 } },
-                          h("div", { style: { display: "flex", alignItems: "center", gap: "6px" } },
-                            h("span", { style: { fontSize: "13px", fontWeight: 600, color: THEME.ink } }, tool.name),
-                            tool.isOfficial ? h("span", { style: S.badge("rgba(255,255,255,0.08)", THEME.muted) }, "官方") : null,
-                          ),
-                          h("div", { style: { fontSize: "11px", color: THEME.muted, marginTop: "2px", lineHeight: 1.4 } }, tool.description),
-                        ),
-                      );
-                    }),
+                      ),
+                    ),
                   ),
-                );
-              }),
-              // 宿主级工具说明（不可勾选）
-              // 其它插件在运行时提供的工具（只读展示；DSH 自带工具已过滤）
+
+              // 其它第三方插件运行时工具（只读）
               h("div", {
                 style: {
-                  padding: "10px 12px",
-                  borderRadius: "8px",
-                  border: "1px dashed " + THEME.border,
-                  background: "rgba(255,255,255,.02)",
-                  fontSize: "11.5px",
-                  color: THEME.muted,
+                  padding: "11px 13px",
+                  borderRadius: "var(--dsw-radius-md, 8px)",
+                  border: "1px dashed var(--dsh-pe-border)",
+                  background: "var(--dsh-pe-platform)",
+                  fontSize: "12px",
+                  color: "var(--dsh-pe-muted)",
                   lineHeight: 1.6,
                 },
               },
-                h("div", { style: { fontWeight: 700, color: THEME.ink, marginBottom: "4px" } },
-                  `其它插件提供的工具（运行中，只读）${filteredDshCount > 0 ? ` · 已过滤 ${filteredDshCount} 个 DSH 自带工具` : ""}`,
-                ),
-                h("div", null,
-                  "这些工具由已启用的其它插件在运行时提供，已经在会话里可用；不需要也不能在这个预设里单独勾选。",
-                ),
+                h("div", { style: { fontWeight: 650, color: "var(--dsh-pe-ink)", marginBottom: "4px" } },
+                  `其它插件提供的工具（运行中，只读）${filteredDshCount > 0 ? ` · 已过滤 ${filteredDshCount} 个 DSH 自带工具` : ""}`),
+                h("div", null, "由其它已启用插件动态注册，在对话中天然可用，无需在此重复勾选。"),
                 runtimeTools.length === 0
-                  ? h("div", { style: { marginTop: "6px", color: THEME.dim } }, "当前没有检测到其它插件提供的工具。")
-                  : h("div", { style: { display: "flex", flexDirection: "column", gap: "6px", marginTop: "6px" } },
-                      runtimeTools.map((tool) => h("div", {
-                        key: tool.name,
-                        style: {
-                          padding: "6px 8px",
-                          borderRadius: "6px",
-                          background: "rgba(255,255,255,.025)",
-                          border: "1px solid " + THEME.borderLight,
+                  ? h("div", { style: { marginTop: "6px", color: "var(--dsh-pe-dim)" } }, "暂未检测到第三方插件注册的运行中工具。")
+                  : h("div", { style: { display: "flex", flexDirection: "column", gap: "6px", marginTop: "8px" } },
+                      runtimeTools.map((tool) =>
+                        h("div", {
+                          key: tool.name,
+                          style: {
+                            padding: "6px 9px",
+                            borderRadius: "var(--dsw-radius-sm, 6px)",
+                            background: "var(--dsh-pe-card-bg)",
+                            border: "1px solid var(--dsh-pe-border-soft)",
+                          },
                         },
-                      },
-                        h("code", { style: { fontSize: "11.5px", color: THEME.accent, fontWeight: 700 } }, tool.name),
-                        tool.description ? h("div", { style: { fontSize: "11px", marginTop: "2px", color: THEME.dim } }, tool.description) : null,
-                      )),
+                          h("code", { className: "dsh-pe-mono", style: { fontSize: "11.5px", color: "var(--dsh-pe-info)", fontWeight: 650 } }, tool.name),
+                          tool.description ? h("div", { style: { fontSize: "11px", marginTop: "2px", color: "var(--dsh-pe-muted)" } }, tool.description) : null,
+                        ),
+                      ),
                     ),
               ),
             ),
-            // 弹窗底部
-            h("div", {
-              style: {
-                padding: "12px 20px",
-                borderTop: "1px solid " + THEME.border,
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              },
-            },
-              h("span", { style: { fontSize: "12px", color: THEME.muted } }, `已选 ${currentEnabled.size} 项工具`),
-              h("button", {
-                style: S.btnPrimary,
-                onClick: () => setShowToolsModal(false),
-              }, "完成配置"),
+
+            h("div", { className: "dsh-pe-modal-foot" },
+              h("span", { style: { fontSize: "12.5px", color: "var(--dsh-pe-muted)" } }, `已选 ${currentEnabled.size} 项工具`),
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-primary", onClick: () => setShowToolsModal(false) },
+                "完成配置"),
             ),
           ),
         );
       };
 
-      // 渲染新建/编辑页面
+      // ── 聚焦编辑 / 新建视图 ──
       const renderEditOrCreateView = () => {
         if (!draft) return null;
         const isCreate = view === "create";
-        const pageTitle = isCreate ? "新建预设" : `编辑预设 - ${draft.name || draft.id}`;
+        const idNormalized = draft.id.trim().toLowerCase();
+        const idInvalid = isCreate && draft.id.trim().length > 0 && !/^[a-z0-9][a-z0-9-]*$/.test(idNormalized);
 
-        return h("div", { style: { display: "flex", flexDirection: "column", gap: "18px" } },
-          // 页面顶端模板变量规则警示横幅
-          h("div", { style: S.warningBanner },
-            h("span", { style: { fontSize: "16px", flexShrink: 0 } }, "⚠️"),
-            h("div", null,
-              h("strong", null, "模板变量规则："),
-              " system 里只支持 {{model}}、{{provider}} 两个变量；写其他 {{...}}（例如 {{cwd}}）会让整个预设报错。工作目录、时间、沙箱等信息由 DSH 自动注入，不需要写变量。",
+        const providers = (modelCatalog && modelCatalog.providers) || [];
+        const bound = draft.model && typeof draft.model === "object" ? draft.model : null;
+        const boundProviderId = bound && bound.provider ? bound.provider : "";
+        const providerEntry = providers.find((p) => p.id === boundProviderId);
+        const modelOptions = providerEntry ? providerEntry.models || [] : [];
+        const modelEntry = modelOptions.find((m) => m.id === (bound && bound.model));
+        const effortOptions = (modelEntry && modelEntry.reasoning && modelEntry.reasoning.efforts) || [];
+        const defaultSelection = (modelCatalog && modelCatalog.default) || null;
+        const setDraftModel = (next) => updateDraftField("model", next);
+
+        return h("div", { style: { display: "flex", flexDirection: "column", gap: "16px" } },
+          // 顶部面包屑与动作栏
+          h("div", {
+            style: {
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "12px",
+              flexWrap: "wrap",
+              paddingBottom: "12px",
+              borderBottom: "1px solid var(--dsh-pe-border-soft)",
+            },
+          },
+            h("div", { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-sm", onClick: handleCancel },
+                h(Icon, { name: "back", size: 13 }), "返回预设库"),
+              h("h2", { style: { margin: 0, fontSize: "18px", fontWeight: 700, color: "var(--dsh-pe-ink)" } },
+                isCreate ? "新建预设" : (draft.name || draft.id)),
+              !isCreate ? h("span", { className: "dsh-pe-code-pill" }, draft.id) : null,
+            ),
+
+            h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+              h("button", {
+                type: "button",
+                className: "dsh-pe-btn dsh-pe-btn-sm",
+                onClick: () => { setToolQuery(""); setShowToolsModal(true); },
+              }, h(Icon, { name: "wrench", size: 13 }), `AI 工具 (${(draft.enabledTools || []).length})`),
+              h("button", {
+                type: "button",
+                className: "dsh-pe-btn dsh-pe-btn-sm",
+                onClick: () => setShowVariablesModal(true),
+              }, h(Icon, { name: "info", size: 13 }), "说明"),
+              !isCreate
+                ? h("button", {
+                    type: "button",
+                    className: "dsh-pe-btn dsh-pe-btn-sm",
+                    onClick: () => handleExportSingle(draft.id, draft.name),
+                  }, h(Icon, { name: "download", size: 13 }), "导出")
+                : null,
+              !isCreate
+                ? (deleteConfirmId === draft.id
+                    ? h("div", { style: { display: "inline-flex", gap: "4px" } },
+                        h("button", {
+                          type: "button",
+                          className: "dsh-pe-btn dsh-pe-btn-sm dsh-pe-btn-danger",
+                          onClick: () => handleDelete(draft.id),
+                        }, "确认删除"),
+                        h("button", {
+                          type: "button",
+                          className: "dsh-pe-btn dsh-pe-btn-sm",
+                          onClick: () => { setDeleteConfirmId(null); setDeleteImpact(null); },
+                        }, "取消"),
+                      )
+                    : h("button", {
+                        type: "button",
+                        className: "dsh-pe-btn dsh-pe-btn-sm dsh-pe-btn-danger-text",
+                        onClick: () => { setDeleteConfirmId(draft.id); loadDeleteImpact(draft.id); },
+                      }, h(Icon, { name: "trash", size: 13 }), "删除"))
+                : null,
+              h("button", {
+                type: "button",
+                className: "dsh-pe-btn dsh-pe-btn-sm dsh-pe-btn-primary",
+                disabled: busy,
+                onClick: handleSave,
+              }, h(Icon, { name: "check", size: 13 }), busy ? "保存中…" : "保存预设"),
             ),
           ),
 
-          // 新建时 ID 撞车：必须显式选择，绝不静默覆盖已有预设
-          saveConflict && saveConflict.id === draft.id.trim().toLowerCase()
-            ? h("div", { style: Object.assign({}, S.warningBanner, { alignItems: "flex-start" }) },
-                h("span", { style: { fontSize: "16px", flexShrink: 0 } }, "⚠️"),
+          // 新建 ID 撞车冲突提示
+          saveConflict && saveConflict.id === idNormalized
+            ? h("div", { className: "dsh-pe-banner dsh-pe-banner-warn" },
+                h(Icon, { name: "alert", size: 16 }),
                 h("div", { style: { flex: 1, minWidth: 0 } },
                   h("strong", null, `预设 ID「${saveConflict.id}」已存在`),
-                  saveConflict.name && saveConflict.name !== saveConflict.id
-                    ? `（${saveConflict.name}）`
-                    : "",
-                  "。覆盖会让旧预设的提示词与工具配置永久丢失，请确认后再选。",
+                  saveConflict.name && saveConflict.name !== saveConflict.id ? `（${saveConflict.name}）` : "",
+                  "。覆盖会永久替换原有提示词与工具配置，请明确选择：",
                   h("div", { style: { display: "flex", gap: "8px", marginTop: "8px", flexWrap: "wrap" } },
-                    h("button", {
-                      style: Object.assign({}, S.btnPrimary, { padding: "5px 12px", fontSize: "12px" }),
-                      disabled: busy,
-                      onClick: () => submitPreset("rename"),
-                    }, "另存为新的 ID"),
-                    h("button", {
-                      style: Object.assign({}, S.btnDanger, { padding: "5px 12px", fontSize: "12px" }),
-                      disabled: busy,
-                      onClick: () => submitPreset("overwrite"),
-                    }, "确认覆盖旧预设"),
-                    h("button", {
-                      style: Object.assign({}, S.btnSecondary, { padding: "5px 12px", fontSize: "12px" }),
-                      disabled: busy,
-                      onClick: () => setSaveConflict(null),
-                    }, "返回改 ID"),
+                    h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-primary", disabled: busy, onClick: () => submitPreset("rename") },
+                      "另存为新 ID"),
+                    h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-danger", disabled: busy, onClick: () => submitPreset("overwrite") },
+                      "确认覆盖旧预设"),
+                    h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs", disabled: busy, onClick: () => setSaveConflict(null) },
+                      "返回改 ID"),
                   ),
                 ),
               )
             : null,
 
-          // 顶部标题与操作栏
-          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" } },
-            h("h2", { style: { margin: 0, fontSize: "18px", fontWeight: 700 } }, pageTitle),
-            h("div", { style: { display: "flex", alignItems: "center", gap: "10px" } },
-              // AI 工具按钮
-              h("button", {
-                style: S.btnTools,
-                onClick: () => setShowToolsModal(true),
-              }, `⚙ AI工具 (${(draft.enabledTools || []).length})`),
-              // 保存按钮
-              h("button", {
-                style: S.btnPrimary,
-                disabled: busy,
-                onClick: handleSave,
-              }, busy ? "保存中…" : "保存预设"),
-              // 取消按钮
-              h("button", {
-                style: S.btnSecondary,
-                onClick: handleCancel,
-              }, "取消"),
-              // 编辑视图特有：导出与删除
-              !isCreate ? h("button", {
-                style: S.btnSecondary,
-                onClick: () => handleExportSingle(draft.id, draft.name),
-              }, "导出预设") : null,
-              !isCreate ? (deleteConfirmId === draft.id
-                ? h("div", { style: { display: "inline-flex", gap: "4px" } },
-                  h("button", {
-                    style: Object.assign({}, S.btnDanger, { padding: "7px 12px" }),
-                    onClick: () => handleDelete(draft.id),
-                  }, "确认删除"),
-                  h("button", {
-                    style: S.btnSecondary,
-                    onClick: () => { setDeleteConfirmId(null); setDeleteImpact(null); },
-                  }, "取消"),
-                )
-                : h("button", {
-                  style: S.btnDanger,
-                  onClick: () => { setDeleteConfirmId(draft.id); loadDeleteImpact(draft.id); },
-                }, "删除预设")
-              ) : null,
-            ),
-          ),
-
-          // 删除影响提示：删除预设会连带清理的目录规则
+          // 删除级联影响提示
           !isCreate && deleteConfirmId === draft.id && deleteImpact && deleteImpact.id === draft.id
-            ? h("div", { style: Object.assign({}, S.warningBanner, { alignItems: "flex-start" }) },
-                h("span", { style: { fontSize: "16px", flexShrink: 0 } }, "⚠️"),
+            ? h("div", { className: "dsh-pe-banner dsh-pe-banner-warn" },
+                h(Icon, { name: "alert", size: 16 }),
                 h("div", null,
-                  h("strong", null, `删除后会同时清理 ${deleteImpact.rules.length} 条指向它的目录规则：`),
+                  h("strong", null, `删除后会同时清理 ${deleteImpact.rules.length} 条目录规则：`),
                   deleteImpact.rules.map((rule) => rule.path).join("、"),
-                  deleteImpact.modelBinding ? "（并清除它的默认模型绑定）" : "",
-                  h("div", { style: { marginTop: "4px", color: THEME.muted } },
-                    "旧版本不会清理这些规则，导致「项目默认」表单之后再也保存不了；现在随删除一并处理。"),
-                ),
+                  deleteImpact.modelBinding ? "（并清除默认模型绑定）" : ""),
               )
             : null,
 
-          // 基本属性输入卡片
-          h("div", { style: S.card },
-            h("div", {
-              style: {
-                display: "grid",
-                gridTemplateColumns: isCreate ? "1fr 1.5fr" : "1fr 1.5fr",
-                gap: "12px",
-              },
-            },
+          // 区块 1：基础信息
+          h("div", { className: "dsh-pe-card" },
+            h("div", { className: "dsh-pe-section-title" }, "基础信息"),
+            h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1.5fr", gap: "12px" } },
               h("div", null,
-                h("label", { style: { display: "block", fontSize: "12px", color: THEME.muted, marginBottom: "5px" } }, "预设 ID (唯一英文标识)"),
+                h("label", { className: "dsh-pe-label" }, "预设 ID（唯一英文标识）"),
                 h("input", {
-                  style: Object.assign({}, S.input, !isCreate ? { opacity: 0.7, cursor: "not-allowed" } : {}),
+                  className: "dsh-pe-input dsh-pe-mono",
                   value: draft.id,
                   disabled: !isCreate,
-                  placeholder: "如: code-master, translator",
+                  placeholder: "例如 code-master、translator",
                   onChange: (e) => updateDraftField("id", e.target.value),
                 }),
+                idInvalid
+                  ? h("div", { style: { fontSize: "11.5px", color: "var(--dsh-pe-danger)", marginTop: "4px" } },
+                      "只能使用小写字母、数字与连字符（-），且须以字母或数字开头。")
+                  : null,
               ),
               h("div", null,
-                h("label", { style: { display: "block", fontSize: "12px", color: THEME.muted, marginBottom: "5px" } }, "预设显示名称"),
+                h("label", { className: "dsh-pe-label" }, "显示名称"),
                 h("input", {
-                  style: S.input,
+                  className: "dsh-pe-input",
                   value: draft.name,
-                  placeholder: "如: 代码重构专家、沉浸式翻译助手",
+                  placeholder: "例如 代码重构专家",
                   onChange: (e) => updateDraftField("name", e.target.value),
                 }),
               ),
             ),
             h("div", null,
-              h("label", { style: { display: "block", fontSize: "12px", color: THEME.muted, marginBottom: "5px" } }, "预设描述"),
+              h("label", { className: "dsh-pe-label" }, "预设描述"),
               h("input", {
-                style: S.input,
+                className: "dsh-pe-input",
                 value: draft.description,
-                placeholder: "简要说明该预设的定位与应用场景",
+                placeholder: "简短说明该预设的定位与使用场景（会在预设卡片中显示）",
                 onChange: (e) => updateDraftField("description", e.target.value),
               }),
             ),
           ),
 
-          // 默认模型绑定（可选）：预设生效且会话尚未显式选择模型时套用
-          (() => {
-            const providers = (modelCatalog && modelCatalog.providers) || [];
-            const bound = draft.model && typeof draft.model === "object" ? draft.model : null;
-            const boundProviderId = bound && bound.provider ? bound.provider : "";
-            const providerEntry = providers.find((p) => p.id === boundProviderId);
-            const modelOptions = providerEntry ? providerEntry.models || [] : [];
-            const modelEntry = modelOptions.find((m) => m.id === (bound && bound.model));
-            const effortOptions =
-              (modelEntry && modelEntry.reasoning && modelEntry.reasoning.efforts) || [];
-            const setModel = (next) => updateDraftField("model", next);
-            const defaultSelection =
-              (modelCatalog && modelCatalog.default) || null;
-            const labelStyle = {
-              display: "block",
-              fontSize: "12px",
-              color: THEME.muted,
-              marginBottom: "5px",
-            };
-            return h("div", { style: S.card },
-              h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" } },
-                h("div", { style: { flex: 1, minWidth: "260px" } },
-                  h("div", { style: { fontSize: "14px", fontWeight: 650, color: THEME.ink } }, "默认模型与思考强度（可选）"),
-                  h("div", { style: { fontSize: "12px", color: THEME.muted, marginTop: "4px", lineHeight: 1.6 } },
-                    "当会话使用这个预设、且还没有显式选择模型时，自动切换到这里的上游模型 / 思考强度。模型列表来自 DSH 当前已配置的上游。",
-                    defaultSelection
-                      ? "（DSH 当前默认：" +
-                        defaultSelection.provider +
-                        "/" +
-                        defaultSelection.model +
-                        (defaultSelection.reasoningEffort
-                          ? " · " + defaultSelection.reasoningEffort
-                          : "") +
-                        "）"
-                      : "",
-                  ),
-                ),
-                h("div", { style: { display: "flex", gap: "8px", alignItems: "center" } },
-                  modelBusy
-                    ? h("span", { style: { fontSize: "12px", color: THEME.muted } }, "读取模型目录…")
-                    : null,
-                  h("button", { style: S.btnSecondary, onClick: loadModels }, "刷新模型"),
-                  bound ? h("button", { style: S.btnSecondary, onClick: () => setModel(null) }, "清空绑定") : null,
-                ),
+          // 区块 2：默认模型绑定（可选）
+          h("div", { className: "dsh-pe-card" },
+            h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px", flexWrap: "wrap" } },
+              h("div", { style: { flex: 1, minWidth: "240px" } },
+                h("div", { className: "dsh-pe-section-title" }, "默认模型与思考强度（可选）"),
+                h("div", { className: "dsh-pe-section-sub", style: { marginTop: "3px" } },
+                  "选用该预设且会话尚未手动切模型时自动套用。",
+                  defaultSelection ? `当前全局默认：${formatModelLabel(defaultSelection)}` : ""),
               ),
-              h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" } },
-                h("div", null,
-                  h("label", { style: labelStyle }, "上游 Provider"),
-                  h("select", {
-                    style: S.input,
-                    value: boundProviderId,
-                    onChange: (e) => {
-                      const providerId = e.target.value;
-                      if (!providerId) {
-                        setModel(null);
-                        return;
-                      }
-                      const firstModel =
-                        (providers.find((p) => p.id === providerId) || {}).models?.[0];
-                      setModel(
-                        firstModel
-                          ? { provider: providerId, model: firstModel.id }
-                          : { provider: providerId, model: "" },
-                      );
-                    },
-                  },
-                    h("option", { value: "" }, "不绑定（跟随 DSH 默认）"),
-                    providers.map((p) => h("option", { key: p.id, value: p.id },
-                      (p.name || p.id) + "（" + p.id + "）")),
-                  ),
-                ),
-                h("div", null,
-                  h("label", { style: labelStyle }, "模型"),
-                  h("select", {
-                    style: S.input,
-                    value: (bound && bound.model) || "",
-                    disabled: !providerEntry,
-                    onChange: (e) => {
-                      const modelId = e.target.value;
-                      if (!modelId) {
-                        setModel(bound ? { ...bound, model: "" } : null);
-                        return;
-                      }
-                      const entry = modelOptions.find((m) => m.id === modelId);
-                      const defaultEffortClass =
-                        entry && entry.reasoning && entry.reasoning.defaultEffort
-                          ? entry.reasoning.defaultEffort
-                          : "";
-                      setModel({
-                        provider: boundProviderId,
-                        model: modelId,
-                        ...(defaultEffortClass
-                          ? { reasoningEffort: defaultEffortClass }
-                          : {}),
-                      });
-                    },
-                  },
-                    h("option", { value: "" }, providerEntry ? "选择模型…" : "先选择上游"),
-                    modelOptions.map((m) => h("option", { key: m.id, value: m.id },
-                      (m.name || m.id) + "（" + m.id + "）")),
-                  ),
-                ),
-                h("div", null,
-                  h("label", { style: labelStyle }, "思考强度"),
-                  h("select", {
-                    style: S.input,
-                    value: (bound && bound.reasoningEffort) || "",
-                    disabled: effortOptions.length === 0,
-                    onChange: (e) => {
-                      const effort = e.target.value;
-                      setModel({
-                        provider: boundProviderId,
-                        model: (bound && bound.model) || "",
-                        ...(effort ? { reasoningEffort: effort } : {}),
-                      });
-                    },
-                  },
-                    h("option", { value: "" },
-                      effortOptions.length ? "跟随模型默认" : "该模型无思考强度选项"),
-                    effortOptions.map((effort) => h("option", { key: effort.id, value: effort.id },
-                      (effort.name || effort.id) + "（" + effort.id + "）")),
-                  ),
-                ),
-              ),
-              modelCatalog && bound && (!providerEntry || !modelEntry)
-                ? h("div", { style: Object.assign({}, S.warningBanner, { fontSize: "12px" }) },
-                    "当前绑定的上游 / 模型已不在 DSH 模型目录里；运行时会跳过绑定并回退会话当前模型，建议重新选择。")
-                : null,
-            );
-          })(),
-
-          // 消息条目编排区域
-          h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
-            h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" } },
-              h("div", null,
-                h("span", { style: { fontSize: "14px", fontWeight: 650 } }, "提示词模板与对话前置编排"),
-                h("span", { style: { fontSize: "12px", color: THEME.muted, marginLeft: "8px" } }, "（顶级必须为启用的 system，其余消息类型与位置可自由增删调序）"),
-              ),
-              h("div", { style: { display: "flex", gap: "6px" } },
-                h("button", {
-                  style: Object.assign({}, S.btnSecondary, { padding: "5px 10px", fontSize: "12px", color: THEME.roleSys }),
-                  onClick: () => addEntry("system"),
-                }, "+ system"),
-                h("button", {
-                  style: Object.assign({}, S.btnSecondary, { padding: "5px 10px", fontSize: "12px", color: THEME.roleUser }),
-                  onClick: () => addEntry("user"),
-                }, "+ user"),
-                h("button", {
-                  style: Object.assign({}, S.btnSecondary, { padding: "5px 10px", fontSize: "12px", color: THEME.roleAssistant }),
-                  onClick: () => addEntry("assistant"),
-                }, "+ assistant"),
+              h("div", { style: { display: "flex", gap: "6px", alignItems: "center" } },
+                h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs", disabled: modelBusy, onClick: loadModels },
+                  h(Icon, { name: "refresh", size: 12 }), modelBusy ? "读取中…" : "刷新目录"),
+                bound
+                  ? h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-ghost", onClick: () => setDraftModel(null) },
+                      "清空绑定")
+                  : null,
               ),
             ),
 
-            // 消息列表
+            h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px" } },
+              h("div", null,
+                h("label", { className: "dsh-pe-label" }, "上游 Provider"),
+                h("select", {
+                  className: "dsh-pe-select",
+                  value: boundProviderId,
+                  onChange: (e) => {
+                    const providerId = e.target.value;
+                    if (!providerId) { setDraftModel(null); return; }
+                    const firstModel = (providers.find((p) => p.id === providerId) || {}).models?.[0];
+                    const defaultEffort = firstModel && firstModel.reasoning && firstModel.reasoning.defaultEffort
+                      ? firstModel.reasoning.defaultEffort
+                      : "";
+                    setDraftModel(firstModel
+                      ? { provider: providerId, model: firstModel.id, ...(defaultEffort ? { reasoningEffort: defaultEffort } : {}) }
+                      : { provider: providerId, model: "" });
+                  },
+                },
+                  h("option", { value: "" }, "不绑定（跟随 DSH 默认）"),
+                  providers.map((p) => h("option", { key: p.id, value: p.id }, (p.name || p.id) + " (" + p.id + ")")),
+                ),
+              ),
+              h("div", null,
+                h("label", { className: "dsh-pe-label" }, "模型"),
+                h("select", {
+                  className: "dsh-pe-select",
+                  value: (bound && bound.model) || "",
+                  disabled: !providerEntry,
+                  onChange: (e) => {
+                    const modelId = e.target.value;
+                    if (!modelId) { setDraftModel(bound ? { ...bound, model: "" } : null); return; }
+                    const entry = modelOptions.find((m) => m.id === modelId);
+                    const defaultEffort = entry && entry.reasoning && entry.reasoning.defaultEffort ? entry.reasoning.defaultEffort : "";
+                    setDraftModel({
+                      provider: boundProviderId,
+                      model: modelId,
+                      ...(defaultEffort ? { reasoningEffort: defaultEffort } : {}),
+                    });
+                  },
+                },
+                  h("option", { value: "" }, providerEntry ? "选择模型…" : "先选择上游"),
+                  modelOptions.map((m) => h("option", { key: m.id, value: m.id }, (m.name || m.id) + " (" + m.id + ")")),
+                ),
+              ),
+              h("div", null,
+                h("label", { className: "dsh-pe-label" }, "思考强度"),
+                h("select", {
+                  className: "dsh-pe-select",
+                  value: (bound && bound.reasoningEffort) || "",
+                  disabled: effortOptions.length === 0,
+                  onChange: (e) => {
+                    const effort = e.target.value;
+                    setDraftModel({
+                      provider: boundProviderId,
+                      model: (bound && bound.model) || "",
+                      ...(effort ? { reasoningEffort: effort } : {}),
+                    });
+                  },
+                },
+                  h("option", { value: "" }, effortOptions.length ? "跟随模型默认" : "该模型无思考强度选项"),
+                  effortOptions.map((effort) => h("option", { key: effort.id, value: effort.id }, (effort.name || effort.id) + " (" + effort.id + ")")),
+                ),
+              ),
+            ),
+
+            modelCatalog && modelCatalog.ok === false
+              ? h("div", { className: "dsh-pe-banner dsh-pe-banner-warn", style: { padding: "8px 10px", fontSize: "12px" } },
+                  h(Icon, { name: "alert", size: 14 }),
+                  h("span", null, "模型目录读取失败：" + (modelCatalog.error || "请检查模型配置后重试。")))
+              : modelCatalog && modelCatalog.ok && providers.length === 0 && !modelBusy
+              ? h("div", { style: { fontSize: "12px", color: "var(--dsh-pe-muted)" } },
+                  "当前 DSH 未返回任何可用的上游模型；请先配置 Provider 或凭据后点击「刷新目录」。")
+              : null,
+            modelCatalog && modelCatalog.ok && providers.length > 0 && bound && (!providerEntry || !modelEntry)
+              ? h("div", { className: "dsh-pe-banner dsh-pe-banner-warn", style: { padding: "8px 10px", fontSize: "12px" } },
+                  h(Icon, { name: "alert", size: 14 }),
+                  h("span", null, "当前绑定的上游或模型已不在 DSH 目录中，运行时将回退为会话默认模型，建议重新选择。"))
+              : null,
+          ),
+
+          // 区块 3：提示词与上下文预填充编排
+          h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
+            h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
+              h("div", null,
+                h("div", { className: "dsh-pe-section-title" }, "提示词与上下文预填充编排"),
+                h("div", { className: "dsh-pe-section-sub", style: { marginTop: "2px" } },
+                  "第 #1 条固定为启用的 system（支持 {{model}} / {{provider}}）；user 与 assistant 每次主对话紧跟 system 之后实时注入，不进日志且不会被压缩。"),
+              ),
+              h("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
+                h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs", onClick: () => addEntry("system") }, "+ system"),
+                h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs", onClick: () => addEntry("user") }, "+ user"),
+                h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs", onClick: () => addEntry("assistant") }, "+ assistant"),
+              ),
+            ),
+
             draft.entries.map((entry, idx) => {
-              const isFirst = idx === 0; // 顶级首条
+              const isFirst = idx === 0;
               const isLast = idx === draft.entries.length - 1;
-              const currentRole = ROLE_OPTIONS.find((r) => r.key === entry.role) || ROLE_OPTIONS[0];
+              const roleMeta = ROLE_OPTIONS.find((r) => r.key === entry.role) || ROLE_OPTIONS[0];
+              const isSys = entry.role === "system";
+              const badSysVars = isSys && entry.enabled !== false
+                ? findUnsupportedTemplateVariables(entry.text)
+                : [];
+              const charLen = String(entry.text || "").length;
 
               return h("div", {
                 key: entry.id || idx,
-                style: Object.assign({}, S.card, {
-                  gap: "10px",
-                  padding: "14px",
-                  borderLeft: `4px solid ${currentRole.color}`,
-                  opacity: entry.enabled ? 1 : 0.6,
-                }),
+                className: "dsh-pe-entry is-" + roleMeta.key + (entry.enabled ? "" : " is-disabled"),
               },
-                // 条目头部控制栏
-                h("div", { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
-                  h("span", { style: { fontSize: "12px", fontWeight: 700, color: THEME.dim } }, `#${idx + 1}`),
-                  // 角色选择下拉（顶级首条固定为 system，不可修改）
-                  h("select", {
-                    style: {
-                      padding: "5px 10px",
-                      borderRadius: "6px",
-                      border: "1px solid " + THEME.border,
-                      background: "var(--dsw-alias-bg-layer-2, rgba(255,255,255,.06))",
-                      color: currentRole.color,
-                      fontWeight: 700,
-                      fontSize: "12px",
-                      cursor: isFirst ? "not-allowed" : "pointer",
-                      outline: "none",
-                      opacity: isFirst ? 0.8 : 1,
-                    },
-                    value: entry.role,
-                    disabled: isFirst,
-                    title: isFirst ? "顶级第一条必须固定为 system" : undefined,
-                    onChange: (e) => updateEntry(idx, { role: e.target.value }),
-                  },
-                    ROLE_OPTIONS.map((r) => h("option", { key: r.key, value: r.key }, r.label)),
-                  ),
-                  // 状态开关（顶级第一条必须为启用状态，不可关闭）
-                  h("label", {
-                    style: {
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "5px",
-                      fontSize: "12px",
-                      color: entry.enabled ? THEME.ink : THEME.dim,
-                      cursor: isFirst ? "not-allowed" : "pointer",
-                      userSelect: "none",
-                      opacity: isFirst ? 0.8 : 1,
-                    },
-                  },
-                    h("input", {
-                      type: "checkbox",
-                      checked: entry.enabled,
-                      disabled: isFirst,
-                      title: isFirst ? "顶级 system 必须处于启用状态" : undefined,
-                      onChange: (e) => updateEntry(idx, { enabled: e.target.checked }),
-                    }),
-                    isFirst ? "必须启用 (顶级)" : (entry.enabled ? "启用" : "已停用"),
-                  ),
-                  // 右侧调序与删除按钮组（顶级首条不能上移、下移或删除）
-                  h("div", { style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: "6px" } },
-                    h("button", {
-                      style: Object.assign({}, S.btnSecondary, { padding: "3px 8px", fontSize: "12px" }, (isFirst || idx === 1) ? { opacity: 0.3, cursor: "not-allowed" } : {}),
-                      disabled: isFirst || idx === 1, // 不能越过第 0 位的顶级 system
-                      title: isFirst ? "顶级条目不可移动" : (idx === 1 ? "不可越过顶级 system" : "向上移动位置"),
-                      onClick: () => moveEntry(idx, -1),
-                    }, "↑ 上移"),
-                    h("button", {
-                      style: Object.assign({}, S.btnSecondary, { padding: "3px 8px", fontSize: "12px" }, (isFirst || isLast) ? { opacity: 0.3, cursor: "not-allowed" } : {}),
-                      disabled: isFirst || isLast,
-                      title: isFirst ? "顶级 system 位置固定在首位" : "向下移动位置",
-                      onClick: () => moveEntry(idx, 1),
-                    }, "↓ 下移"),
-                    h("button", {
-                      style: Object.assign({}, S.btnSecondary, { padding: "3px 8px", fontSize: "12px", color: THEME.danger }, isFirst ? { opacity: 0.3, cursor: "not-allowed" } : {}),
-                      disabled: isFirst,
-                      title: isFirst ? "顶级 system 不可删除" : "删除本条消息",
-                      onClick: () => removeEntry(idx),
-                    }, "删除"),
+                // 条目控制头
+                h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                  h("span", { className: "dsh-pe-mono", style: { fontSize: "12px", fontWeight: 700, color: "var(--dsh-pe-dim)" } }, `#${idx + 1}`),
+                  isFirst
+                    ? h("span", { className: "dsh-pe-pill " + roleMeta.pillClass }, "system")
+                    : h("select", {
+                        className: "dsh-pe-select",
+                        style: { width: "auto", padding: "3px 10px", fontSize: "12px", fontWeight: 600 },
+                        value: entry.role,
+                        onChange: (e) => updateEntry(idx, { role: e.target.value }),
+                      }, ROLE_OPTIONS.map((r) => h("option", { key: r.key, value: r.key }, r.label))),
+
+                  isFirst
+                    ? h("span", { className: "dsh-pe-pill dsh-pe-pill-info" }, "主系统提示词 · 必启 · 永不压缩")
+                    : h(CapsuleSwitch, {
+                        checked: entry.enabled !== false,
+                        label: entry.enabled !== false ? "已启用" : "已停用",
+                        onChange: (val) => updateEntry(idx, { enabled: val }),
+                      }),
+
+                  !isFirst
+                    ? h("span", { className: "dsh-pe-pill " + roleMeta.pillClass },
+                        isSys ? "补充 system · 永不压缩" : "请求级预填充 · 不被压缩")
+                    : null,
+
+                  h("div", { style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: "5px", flexWrap: "wrap" } },
+                    isSys
+                      ? [
+                          h("button", {
+                            key: "v-model",
+                            type: "button",
+                            className: "dsh-pe-chip-btn",
+                            title: "追加 {{model}} 到当前 system 条目",
+                            onClick: () => appendTemplateVar(idx, "{{model}}"),
+                          }, "+ {{model}}"),
+                          h("button", {
+                            key: "v-provider",
+                            type: "button",
+                            className: "dsh-pe-chip-btn",
+                            title: "追加 {{provider}} 到当前 system 条目",
+                            onClick: () => appendTemplateVar(idx, "{{provider}}"),
+                          }, "+ {{provider}}"),
+                        ]
+                      : null,
+                    !isFirst
+                      ? [
+                          h("button", {
+                            key: "up",
+                            type: "button",
+                            className: "dsh-pe-btn dsh-pe-btn-xs",
+                            disabled: idx <= 1,
+                            title: idx <= 1 ? "不可越过主 system 条目" : "上移",
+                            onClick: () => moveEntry(idx, -1),
+                          }, h(Icon, { name: "up", size: 12 })),
+                          h("button", {
+                            key: "down",
+                            type: "button",
+                            className: "dsh-pe-btn dsh-pe-btn-xs",
+                            disabled: isLast,
+                            title: "下移",
+                            onClick: () => moveEntry(idx, 1),
+                          }, h(Icon, { name: "down", size: 12 })),
+                          h("button", {
+                            key: "del",
+                            type: "button",
+                            className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-danger-text",
+                            title: "删除本条",
+                            onClick: () => removeEntry(idx),
+                          }, h(Icon, { name: "trash", size: 12 })),
+                        ]
+                      : null,
                   ),
                 ),
-                // 文本内容输入框
+
+                // 输入框
                 h("textarea", {
-                  style: S.textarea,
+                  className: "dsh-pe-textarea",
                   value: entry.text,
-                  placeholder: entry.role === "system"
-                    ? "输入 system 系统提示词（支持 {{model}}、{{provider}} 变量；工作目录等由系统自动注入）..."
+                  placeholder: isSys
+                    ? "输入 system 系统提示词（支持 {{model}}、{{provider}}；工作目录、时间等由系统自动注入，留空则沿用 DSH 默认人格）…"
                     : entry.role === "user"
-                    ? "输入 user 消息..."
-                    : "输入 assistant 消息...",
+                    ? "输入每次请求紧跟 system 后预填充的 user 消息…"
+                    : "输入每次请求紧跟 system 后预填充的 assistant 回复示例/起手式…",
                   onChange: (e) => updateEntry(idx, { text: e.target.value }),
                 }),
+
+                // 实时模板变量校验警告 + 字数统计
+                badSysVars.length > 0
+                  ? h("div", { className: "dsh-pe-banner dsh-pe-banner-error", style: { padding: "7px 10px", fontSize: "12px" } },
+                      h(Icon, { name: "alert", size: 14 }),
+                      h("span", null,
+                        `发现非法或未注册的变量 ${badSysVars.join("、")}：DSH 核心仅支持 {{model}} 与 {{provider}}，嵌套或未知占位符会造成预设无法使用。`))
+                  : null,
+
+                h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: "11.5px", color: "var(--dsh-pe-dim)" } },
+                  h("span", null, isSys ? "走 DSH Persona 系统域" : "随主对话请求实时注入，不落盘、不被压缩"),
+                  h("span", { className: "dsh-pe-mono" }, `${charLen} 字符`),
+                ),
               );
             }),
 
-            // 底部快速添加按钮
-            h("div", { style: { display: "flex", justifyContent: "center", marginTop: "4px" } },
-              h("button", {
-                style: Object.assign({}, S.btnSecondary, { width: "100%", padding: "10px", borderStyle: "dashed" }),
-                onClick: () => addEntry("user"),
-              }, "+ 添加新消息条目"),
+            // 底部快速添加栏
+            h("div", { style: { display: "flex", gap: "8px", flexWrap: "wrap" } },
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-dashed", style: { flex: 1, minWidth: "160px" }, onClick: () => addEntry("user") },
+                h(Icon, { name: "plus", size: 13 }), "添加 user 预填充"),
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-dashed", style: { flex: 1, minWidth: "160px" }, onClick: () => addEntry("assistant") },
+                h(Icon, { name: "plus", size: 13 }), "添加 assistant 预填充"),
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-dashed", style: { flex: 1, minWidth: "160px" }, onClick: () => addEntry("system") },
+                h(Icon, { name: "plus", size: 13 }), "添加补充 system 段"),
             ),
           ),
         );
       };
 
-      return h("div", { style: S.container },
-        renderHeader(),
-        view === "current"
-          ? renderCurrentView()
+      return h("div", { className: "dsh-pe" },
+        renderTopChrome(),
+        view === "presets"
+          ? renderPresetsView()
+          : view === "models"
+          ? renderModelsView()
           : view === "projects"
           ? renderProjectsView()
           : renderEditOrCreateView(),
@@ -2185,7 +2940,6 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       clientCtx = ctx;
-      // 可选依赖：官方工作区服务提供原生目录选择器；不存在时设置页仍可手动输入路径。
       try {
         ctx.inject(["uiWorkspace"], (child) => {
           directoryPicker = {

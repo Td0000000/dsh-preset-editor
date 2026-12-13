@@ -1,7 +1,19 @@
 {
   "name": "dsh-preset-editor",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "DeepSeek Harness visual preset editor: custom agent presets with SYS/USER/ASSISTANT message orchestration, officially localized AI tools, runtime tool awareness, template-variable validation, per-project-folder default presets (custom or official), and per-preset default upstream model with reasoning effort.",
+  "author": {
+    "name": "Td0000000",
+    "url": "https://github.com/Td0000000"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Td0000000/dsh-preset-editor.git"
+  },
+  "homepage": "https://github.com/Td0000000/dsh-preset-editor#readme",
+  "bugs": {
+    "url": "https://github.com/Td0000000/dsh-preset-editor/issues"
+  },
   "type": "module",
   "main": "lib/index.js",
   "icon": "./icon.svg",
@@ -9,20 +21,26 @@
     ".": "./lib/index.js",
     "./client": "./client.js",
     "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon": "./icon.svg",
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "lib",
     "client.js",
     "locale",
+    "assets",
     "icon.svg",
     "cordis.patch.yml",
     "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
-    "lint": "node --check lib/index.js && node --check lib/core.js && node --check lib/tools.js && node --check client.js",
-    "test": "node --test test/*.test.mjs"
+    "lint": "node --check lib/index.js && node --check lib/core.js && node --check lib/tools.js && node --check client.js && node --check tools/pack.mjs",
+    "test": "node --test test/*.test.mjs",
+    "pack": "node tools/pack.mjs"
   },
   "license": "MIT",
   "keywords": [
@@ -50,26 +68,10 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": ">=0.2.2-rc.1 <0.4.0-0",
+    "node": ">=20.19.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0"
+    "@deepseek-ai/cordis": "^4.1.0"
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

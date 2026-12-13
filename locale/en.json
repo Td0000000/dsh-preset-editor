@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Preset Editor",
-    "description": "Create and edit custom agent presets: SYS/USER/ASSISTANT message orchestration, officially localized AI tools, runtime tool awareness, template-variable validation, per-project-folder default presets (custom or official), and per-preset default upstream model with reasoning effort for any preset, including built-in ones."
+    "description": "Visually author custom Agent presets with request-level context prefill, bind default models & reasoning effort to any preset, and auto-switch presets by project folder.",
+    "detail": "README.en.md"
   }
 }

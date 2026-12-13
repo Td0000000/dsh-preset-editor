@@ -38,7 +38,7 @@ function preset(id = "pi-spider", name = "Pi 蜘蛛") {
 }
 
 /** 最小假宿主：只要 agentPresets 名册 + webServer 路由。 */
-function makeFakeContext() {
+function makeFakeContext(options = {}) {
   const routes = [];
   const cleanups = [];
   const rosterRows = [
@@ -81,12 +81,14 @@ function makeFakeContext() {
     },
     get: (name) => {
       if (name === "webServer") return host;
+      if (name === "modelController") return options.modelController;
+      if (name === "sessionController") return options.sessionController;
       return undefined;
     },
     agentPresets,
     agents: { list: () => [], get: () => undefined, turnBoundaryOf: () => null },
     llm: { stream: () => (async function* () {})() },
-    tools: { schemas: () => [] },
+    tools: options.tools ?? { schemas: () => [] },
   };
 
   async function call(routePath, { method = "GET", url, body } = {}) {
@@ -155,6 +157,7 @@ test("POST /delete：返回并落盘级联清理的目录规则", async () => {
   assert.equal(result.json.ok, true);
   assert.deepEqual(result.json.removedRules.map((r) => r.presetId), ["pi-spider"]);
   assert.equal(result.json.doc.presets["pi-spider"], undefined);
+  assert.ok(Array.isArray(result.json.presetRoster), "POST /delete 应返回最新 presetRoster");
 
   const raw = readStore();
   assert.deepEqual(raw.projectDefaults.rules.map((r) => r.presetId), ["other"]);
@@ -222,6 +225,7 @@ test("POST /save：新建撞车返回 409，编辑可显式覆盖", async () => 
   });
   assert.equal(rename.status, 200);
   assert.equal(rename.json.preset.id, "pi-spider-2");
+  assert.ok(Array.isArray(rename.json.presetRoster), "POST /save 应返回最新 presetRoster");
   fake.cleanup();
 });
 
@@ -312,6 +316,100 @@ test("注册期校验：含非法模板变量的预设拒绝挂载，其余照�
     "非法模板变量必须在注册层被拒绝并上报",
   );
   assert.ok(warnings.every((w) => w.presetId !== "good"), "正常预设不应被误报");
+  fake.cleanup();
+});
+
+test("GET /models：优先 modelController.catalog()（0.3.x），兼容 sessionController.modelCatalog()，缺失时返回 ok=false", async () => {
+  writeStore({ version: 3, presets: {}, projectDefaults: { enabled: false, rules: [] } });
+
+  // 1) 0.3.x: modelController.catalog()
+  const fakeNew = makeFakeContext({
+    modelController: {
+      catalog: async () => ({
+        default: { provider: "commandcode", model: "deepseek/deepseek-v4.1-flash", reasoningEffort: "high" },
+        groups: [
+          {
+            id: "commandcode",
+            name: "commandcode",
+            models: [
+              {
+                id: "deepseek/deepseek-v4.1-flash",
+                name: "DeepSeek V4.1 Flash",
+                reasoning: { defaultEffort: "high", efforts: [{ id: "high", name: "high" }] },
+              },
+            ],
+          },
+        ],
+      }),
+    },
+    sessionController: {
+      modelCatalog: async () => {
+        throw new Error("should not call deprecated sessionController.modelCatalog when modelController exists");
+      },
+    },
+  });
+  plugin.apply(fakeNew.ctx);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const resNew = await fakeNew.call("/dsh-preset-editor/models");
+  assert.equal(resNew.status, 200);
+  assert.equal(resNew.json.ok, true);
+  assert.equal(resNew.json.providers.length, 1);
+  assert.equal(resNew.json.providers[0].models[0].id, "deepseek/deepseek-v4.1-flash");
+  assert.equal(resNew.json.default.reasoningEffort, "high");
+  fakeNew.cleanup();
+
+  // 2) 0.2.x 回退: sessionController.modelCatalog()
+  const fakeLegacy = makeFakeContext({
+    sessionController: {
+      modelCatalog: async () => ({
+        default: { provider: "p", model: "m" },
+        groups: [{ id: "p", name: "P", models: [{ id: "m", name: "M" }] }],
+      }),
+    },
+  });
+  plugin.apply(fakeLegacy.ctx);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const resLegacy = await fakeLegacy.call("/dsh-preset-editor/models");
+  assert.equal(resLegacy.status, 200);
+  assert.equal(resLegacy.json.ok, true);
+  assert.equal(resLegacy.json.providers[0].id, "p");
+  fakeLegacy.cleanup();
+
+  // 3) 两者皆缺: ok=false 并附带明确错误，不再静默 ok=true + 空列表
+  const fakeMissing = makeFakeContext();
+  plugin.apply(fakeMissing.ctx);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const resMissing = await fakeMissing.call("/dsh-preset-editor/models");
+  assert.equal(resMissing.status, 200);
+  assert.equal(resMissing.json.ok, false);
+  assert.match(resMissing.json.error, /modelController/);
+  fakeMissing.cleanup();
+});
+
+test("GET /tools：使用 ctx.tools.getAll()（兼容 schemas()），并过滤 0.3.x 新增官方工具", async () => {
+  writeStore({ version: 3, presets: {}, projectDefaults: { enabled: false, rules: [] } });
+  const fake = makeFakeContext({
+    tools: {
+      getAll: () => [
+        { name: "cordis_inspect", description: "built-in" },
+        { name: "document_render", description: "built-in" },
+        { name: "enter_worktree", description: "built-in" },
+        { name: "timeline_pull", description: "built-in" },
+        { name: "user_terminal_list", description: "built-in" },
+        { name: "cua", description: "built-in" },
+        { name: "custom_plugin_tool", description: "from third-party plugin" },
+      ],
+    },
+  });
+  plugin.apply(fake.ctx);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  const res = await fake.call("/dsh-preset-editor/tools");
+  assert.equal(res.status, 200);
+  assert.equal(res.json.ok, true);
+  assert.equal(res.json.filteredDshCount, 6);
+  assert.deepEqual(res.json.runtimeTools, [
+    { name: "custom_plugin_tool", description: "from third-party plugin" },
+  ]);
   fake.cleanup();
 });
 

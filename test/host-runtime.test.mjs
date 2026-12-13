@@ -1045,14 +1045,24 @@ test("HTTP /preset-model：可以给官方预设保存/清除默认模型绑定"
 
 test("官方内置预设显示中文名（UI 名册），但仍以 raw id 工作", async () => {
   writeStore({ version: 3, presets: { "pi-spider": preset() }, projectDefaults: { enabled: false, rules: [] } });
-  const fake = makeFakeContext();
+  const fake = makeFakeContext({
+    roster: [
+      { id: "pi-spider", name: "Pi 蜘蛛", order: 100 },
+      { id: "standard", name: "standard", order: 10 },
+      { id: "chat", name: "chat", order: 15 },
+      { id: "minimal", name: "minimal", order: 20 },
+    ],
+  });
   plugin.apply(fake.ctx);
   await new Promise((resolve) => setTimeout(resolve, 80));
   const state = await fake.call("/dsh-preset-editor/state");
   const minimal = state.json.presetRoster.find((row) => row.id === "minimal");
-  assert.equal(minimal.displayName, "极简");
+  const chat = state.json.presetRoster.find((row) => row.id === "chat");
+  assert.equal(minimal.displayName, "极简模式");
   assert.equal(minimal.source, "official");
-  assert.match(minimal.displayDescription, /极简/);
+  assert.match(minimal.displayDescription, /极简|终端/);
+  assert.equal(chat.displayName, "聊天模式");
+  assert.equal(chat.source, "official");
   fake.cleanup();
 });
 
@@ -1146,6 +1156,271 @@ test("模型跟随最后一次明确动作：切预设就套新绑定，手选�
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.equal(fake.modelSelections.length, before, "只改模型不切预设时，插件不干预");
   fake.cleanup();
+});
+
+test("recordedModelSelection 优先调用 getProjections（0.3.x），并兼容 snapshot（0.2.x）", async () => {
+  writeStore({
+    version: 3,
+    presets: {
+      "pi-spider": preset("pi-spider", "Pi 蜘蛛", {
+        provider: "opencode-go",
+        model: "deepseek-v4.1-flash",
+      }),
+    },
+    projectDefaults: {
+      enabled: true,
+      rules: [{ id: "r1", path: RULE_DIR, presetId: "pi-spider", enabled: true }],
+    },
+  });
+  const session = sessionFor(RULE_DIR);
+  const agent = { id: session.id, session, model: { select: (selection) => fake.modelSelections.push(selection) } };
+  let getProjectionsCalls = 0;
+  const fake = makeFakeContext({
+    agentForSession: () => agent,
+    sessionProjections: {
+      getProjections: (_sess, keys) => {
+        getProjectionsCalls += 1;
+        assert.deepEqual(keys, ["modelSelection"]);
+        return {
+          values: { modelSelection: { lastUsed: { provider: "user-p", model: "user-m" }, next: null } },
+        };
+      },
+      snapshot: () => {
+        throw new Error("should prefer getProjections over deprecated snapshot");
+      },
+    },
+  });
+  plugin.apply(fake.ctx);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+
+  await fake.emit("agent/created", { agent, source: "startup" });
+  assert.ok(getProjectionsCalls >= 1);
+  assert.equal(fake.modelSelections.length, 0, "已有用户模型选择时不应覆盖");
+  fake.cleanup();
+});
+
+test("落定后对账：即使未开启项目目录规则，复用 blank 会话仍会套用当前预设的默认模型（不覆盖手选）", async () => {
+  writeStore({
+    version: 3,
+    presets: {},
+    presetModels: {
+      standard: {
+        provider: "commandcode",
+        model: "deepseek/deepseek-v4.1-flash",
+        reasoningEffort: "high",
+      },
+    },
+    projectDefaults: { enabled: false, rules: [] },
+  });
+  const session = sessionFor(RULE_DIR);
+  const modelState = { value: null };
+  const agent = {
+    id: session.id,
+    session,
+    model: {
+      select: (selection) => {
+        fake.modelSelections.push(selection);
+        modelState.value = { lastUsed: null, next: selection };
+      },
+    },
+  };
+  const controller = {
+    async create() {
+      return { sessionId: session.id };
+    },
+  };
+  const fake = makeFakeContext({
+    agentForSession: () => agent,
+    sessionController: controller,
+    defaultId: "standard",
+    sessionProjections: {
+      getProjections: () => ({ values: { modelSelection: modelState.value } }),
+    },
+  });
+  plugin.apply(fake.ctx);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+
+  await fake.ctx.get("sessionController").create({ cwd: RULE_DIR });
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  assert.deepEqual(fake.modelSelections, [
+    { provider: "commandcode", model: "deepseek/deepseek-v4.1-flash", reasoningEffort: "high" },
+  ]);
+
+  // 用户手动改了模型后再次复用该会话：不得覆盖用户手选模型
+  modelState.value = { lastUsed: null, next: { provider: "cpa", model: "manual-model" } };
+  await fake.ctx.get("sessionController").create({ cwd: RULE_DIR });
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  assert.equal(fake.modelSelections.length, 1);
+  fake.cleanup();
+});
+
+test("header.cwd 缺失时，切换预设（agent-preset/selected）仍能套用预设默认模型", async () => {
+  writeStore({
+    version: 3,
+    presets: {
+      "pi-spider": preset("pi-spider", "Pi 蜘蛛", {
+        provider: "commandcode",
+        model: "deepseek/deepseek-v4.1-flash",
+        reasoningEffort: "medium",
+      }),
+    },
+    projectDefaults: { enabled: false, rules: [] },
+  });
+  const session = sessionFor(undefined);
+  const agent = { id: session.id, session, model: { select: (selection) => fake.modelSelections.push(selection) } };
+  const fake = makeFakeContext({
+    agentForSession: () => agent,
+    currentPreset: () => "pi-spider",
+  });
+  plugin.apply(fake.ctx);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+
+  await fake.emit("session/event", session, {
+    type: "agent-preset/selected",
+    data: { agentPreset: "pi-spider" },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.deepEqual(fake.modelSelections, [
+    { provider: "commandcode", model: "deepseek/deepseek-v4.1-flash", reasoningEffort: "medium" },
+  ]);
+  fake.cleanup();
+});
+
+test("注册自定义预设时，tool-cordis 根据 ctx.get('cordisInspect') 自动设置 disabled", async () => {
+  writeStore({
+    version: 3,
+    presets: {
+      "with-cordis": {
+        ...preset("with-cordis", "带 Cordis"),
+        enabledTools: ["time-context", "tool-cordis"],
+      },
+    },
+    projectDefaults: { enabled: false, rules: [] },
+  });
+  const registeredDefs = [];
+  const fake = makeFakeContext();
+  fake.ctx.agentPresets.register = async (def) => {
+    registeredDefs.push(def);
+    return async () => {};
+  };
+  plugin.apply(fake.ctx);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  const rowNoInspect = registeredDefs.at(-1)?.plugins?.find((p) => p.id === "tool-cordis");
+  assert.equal(rowNoInspect?.disabled, true);
+  fake.cleanup();
+});
+
+test("llm/stream 预填充：user/assistant 必须插在前导 system 之后，压缩后仍保序且跳过 purpose=compaction", async () => {
+  writeStore({
+    version: 3,
+    presets: {
+      "prefill-one": {
+        id: "prefill-one",
+        name: "预填充测试",
+        description: "",
+        order: 100,
+        enabledTools: ["time-context"],
+        entries: [
+          { id: "e-1", role: "system", text: "sys persona", enabled: true },
+          { id: "e-2", role: "user", text: "prefill user", enabled: true },
+          { id: "e-3", role: "assistant", text: "prefill assistant", enabled: true },
+        ],
+      },
+    },
+    projectDefaults: { enabled: false, rules: [] },
+  });
+
+  const session = sessionFor(RULE_DIR);
+  const agent = { id: session.id, session, ctx: { presetId: "prefill-one" } };
+  const streamCalls = [];
+  const fake = makeFakeContext({
+    agentForSession: () => agent,
+    currentPreset: () => "prefill-one",
+  });
+  const baseGet = fake.ctx.get;
+  fake.ctx.get = (name) => (name === "agentPresets" ? fake.ctx.agentPresets : baseGet(name));
+  fake.ctx.agentPresets.composedPreset = (agentCtx) => agentCtx?.presetId;
+  // 用完整重入链模拟 DSH 的 waterfall：ctx.llm.stream(newOptions) 会再次触发 llm/stream，
+  // 从而验证 inFlight 重入保护不会造成无限递归或重复叠加预填充。
+  async function runWaterfall(opts) {
+    const handlers = fake.handlers.get("llm/stream") || [];
+    let idx = 0;
+    const next = () => {
+      const h = handlers[idx++];
+      if (h) return h(opts, next);
+      streamCalls.push(opts);
+      return (async function* () {})();
+    };
+    return await next();
+  }
+  fake.ctx.llm.stream = (opts) => runWaterfall(opts);
+
+  plugin.apply(fake.ctx);
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    // 1) 普通对话请求：messages[0] 必须是 system，紧接着是 fake user -> fake assistant -> real user
+    await runWaterfall({
+      sessionId: session.id,
+      provider: "cpa",
+      model: "gpt-test",
+      messages: [
+        { id: "sys-0", role: "system", content: [{ type: "text", text: "SYSTEM" }] },
+        { id: "u-1", role: "user", content: [{ type: "text", text: "hello" }] },
+      ],
+    });
+    assert.equal(streamCalls.length, 1);
+    assert.deepEqual(
+      streamCalls[0].messages.map((m) => [m.role, m.content?.[0]?.text]),
+      [
+        ["system", "SYSTEM"],
+        ["user", "prefill user"],
+        ["assistant", "prefill assistant"],
+        ["user", "hello"],
+      ],
+    );
+
+    // 2) 压缩后场景：表层只有 [system, <compacted-summary> user, recentUser]
+    await runWaterfall({
+      sessionId: session.id,
+      provider: "cpa",
+      model: "gpt-test",
+      messages: [
+        { id: "sys-0", role: "system", content: [{ type: "text", text: "SYSTEM" }] },
+        { id: "cmp-1", role: "user", content: [{ type: "text", text: "<compacted-summary/>" }] },
+        { id: "u-2", role: "user", content: [{ type: "text", text: "follow-up" }] },
+      ],
+    });
+    assert.equal(streamCalls.length, 2);
+    assert.deepEqual(
+      streamCalls[1].messages.map((m) => [m.role, m.content?.[0]?.text]),
+      [
+        ["system", "SYSTEM"],
+        ["user", "prefill user"],
+        ["assistant", "prefill assistant"],
+        ["user", "<compacted-summary/>"],
+        ["user", "follow-up"],
+      ],
+    );
+
+    // 3) 内部压缩摘要请求（purpose: "compaction"）：不注入预填充
+    await runWaterfall({
+      sessionId: session.id,
+      purpose: "compaction",
+      provider: "cpa",
+      model: "gpt-test",
+      messages: [
+        { id: "u-sum", role: "user", content: [{ type: "text", text: "summarize please" }] },
+      ],
+    });
+    assert.equal(streamCalls.length, 3);
+    assert.deepEqual(
+      streamCalls[2].messages.map((m) => [m.role, m.content?.[0]?.text]),
+      [["user", "summarize please"]],
+    );
+  } finally {
+    fake.cleanup();
+  }
 });
 
 test.after(() => {
