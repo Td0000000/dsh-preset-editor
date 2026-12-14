@@ -1,7 +1,25 @@
 {
   "meta": {
     "title": "Preset Editor",
-    "description": "Visually author custom Agent presets with request-level context prefill, bind default models & reasoning effort to any preset, and auto-switch presets by project folder.",
+    "description": "Visually author main presets and subagent-only presets (dedicated Subagent Presets tab, hidden in chat picker), request-level context prefill, preset-scoped fixed subagent teams & shared task board, model bindings, and folder defaults.",
     "detail": "README.en.md"
+  },
+  "tabs": {
+    "presets": "Presets",
+    "subagents": "Subagent Presets",
+    "models": "Default Models",
+    "projects": "Folder Defaults"
+  },
+  "team": {
+    "sectionTitle": "Fixed Subagent Team & Shared Task Board",
+    "autoEnableBoard": "Auto-enable shared task board on session start",
+    "addMember": "Add team member",
+    "memberName": "Member name",
+    "memberPreset": "Base preset (tool base)",
+    "memberRole": "Role & responsibility",
+    "memberModel": "Dedicated model (optional)",
+    "memberWriteScope": "Write scope note (optional)",
+    "memberMaxDepth": "Max delegation depth (optional)",
+    "memberSystemPrompt": "Inline system prompt (no top-level preset)"
   }
 }

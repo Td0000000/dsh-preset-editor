@@ -6,11 +6,11 @@
 
 # dsh-preset-editor（预设编辑）
 
-**为 DeepSeek Harness 可视化编排 Agent 预设、请求级上下文预填充、任意预设默认模型与目录默认预设**
+**为 DeepSeek Harness 可视化编排 Agent 预设、请求级上下文预填充、预设级固定子 Agent 团队与共享任务面板、任意预设默认模型与目录默认预设**
 
 **简体中文** · [English](README.en.md) · [更新日志](CHANGELOG.md) · [MIT License](LICENSE)
 
-[![Version](https://img.shields.io/badge/version-v1.12.0-2563eb.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.15.0-2563eb.svg)](CHANGELOG.md)
 [![DSH Support](https://img.shields.io/badge/DSH-0.2.2--rc.1%20~%200.3.x-0f766e.svg)](#宿主版本兼容)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4f7cff.svg)](LICENSE)
 [![DSH Web Plugin](https://img.shields.io/badge/DSH-Official%20Standard%20Plugin-8a5cff.svg)](#安装方式)
@@ -23,7 +23,8 @@
 
 ## 核心功能
 
-### 1. 预设库与上下文预填充编排
+### 1. 主预设库、子 Agent 专用预设与预填充编排
+- **主对话预设与子 Agent 预设分离**：顶层拆分为「**预设库**」（主对话预设）与独立「**子 Agent 预设**」（`subagentOnly: true`）页签；子 Agent 预设在 DSH 聊天界面预设选择器与目录默认中完全隐藏，但在固定子 Agent 团队成员配置中优先推荐选用，拉起子代理时完整生效 `system` / `user` / `assistant` 预填充、独立工具集与默认模型。
 - **无缝注册至官方名册**：每个自定义预设都通过 `agentPresets.register()` 注册进 DSH 官方体系，直接出现在官方【自定义预设】与新会话顶部预设选择器中。
 - **消息角色与工具组合**：支持编排 `system`（Persona 系统人格）+ `user` / `assistant`（请求级预填充）+ 官方中文标注的内置 AI 工具集合，并可在弹窗中只读查看其它第三方插件提供的运行时工具。
 - **实时模板校验与快捷插入**：编辑器支持一键追加 `{{model}}` / `{{provider}}`，并按 DSH `dsh-system-prompt` 解析规则实时检查未注册或嵌套花括号变量，防止保存到损坏配置。
@@ -36,9 +37,14 @@
 - 在「**预设编辑 → 目录默认**」配置工作目录规则（支持调用 DSH 原生文件夹选择器）。
 - 新建空白会话（或宿主复用空白会话重置预设）时按工作目录匹配，支持子文件夹继承（就近路径优先，Windows 不区分大小写），独立总开关与单条启停，用户手选预设永远优先。
 
-### 4. 原生主题与数据安全
+### 4. 预设级固定子 Agent 团队与共享任务面板
+- **严格按预设隔离**：在编辑页「AI 工具」中勾选**固定子 Agent 团队与共享任务板（`preset-team`）**后，仅当前预设挂载 `dsh-preset-editor/team-plugin`；未勾选预设与官方预设完全不可见。
+- **固定花名册与内联专属提示词**：可配置固定成员名称、角色职责、基础预设（工具底座，默认 `standard` 联动 `allowedAgentPresets`）、**内联成员专属系统提示词 `systemPrompt`（仅注入当前团队的目标子代理实例，不生成顶层预设）**、专属模型/思考强度、写权限说明与 `maxDepth`，提供 `team_roster` 与 `team_delegate` 工具按需拉起或继续既有成员并自动切换模型。
+- **共享任务面板联动**：对接 DSH 原生 `@deepseek-ai/dsh-agent-team` 与 `@deepseek-ai/dsh-tool-agent-team`，根会话启动或切换至该预设时自动开启共享任务面板，主 Agent 与固定子 Agent 共享同一任务 DAG；删除预设时自动级联清理其它预设 `team.members` 中的引用。
+
+### 5. 原生主题与数据安全
 - 界面基于 DSH 原生 `--dsw-alias-*` 令牌打造，自动适配浅色 / 深色模式与胶囊开关交互。
-- 删除预设**级联清理**引用它的目录规则与模型绑定；新建 ID 撞车显式提示覆盖或另存；坏条目只记录不静默删除；所有读写通过串行队列持久化，防止并发写覆盖。
+- 删除预设**级联清理**引用它的目录规则、团队成员引用与模型绑定；新建 ID 撞车显式提示覆盖或另存；坏条目只记录不静默删除；所有读写通过串行队列持久化，防止并发写覆盖。
 
 ---
 
@@ -61,8 +67,8 @@
 把下面这段话直接发给 DeepSeek Harness 里的 Agent：
 
 ```text
-请帮我把 Td0000000/dsh-preset-editor（v1.12.0）安装到当前 DSH profile：
-目标 spec 使用 github:Td0000000/dsh-preset-editor（或者下载该仓库根目录的 dsh-preset-editor-1.12.0.tgz 用本地路径安装），
+请帮我把 Td0000000/dsh-preset-editor（v1.15.0）安装到当前 DSH profile：
+目标 spec 使用 github:Td0000000/dsh-preset-editor（或者下载该仓库根目录的 dsh-preset-editor-1.15.0.tgz 用本地路径安装），
 看到 application=applied 后告诉我重启 DeepSeek Harness。
 ```
 
@@ -75,12 +81,12 @@
 dsh plugin --profile desktop add github:Td0000000/dsh-preset-editor
 
 # 或安装本地克隆目录中的离线安装包
-dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-editor-1.12.0.tgz"
+dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-editor-1.15.0.tgz"
 ```
 
 ### 方式三：离线安装（使用仓库自带的 `.tgz`）
 
-仓库根目录随版本提供编译检验完毕的 npm 标准格式包 [dsh-preset-editor-1.12.0.tgz](dsh-preset-editor-1.12.0.tgz)（顶层为 `package/` 且包含完整 `package/package.json`），可直接传给 DSH 的 `plugin_manager` 工具的 `install_bundle` 执行安装。
+仓库根目录随版本提供编译检验完毕的 npm 标准格式包 [dsh-preset-editor-1.15.0.tgz](dsh-preset-editor-1.15.0.tgz)（顶层为 `package/` 且包含完整 `package/package.json`），可直接传给 DSH 的 `plugin_manager` 工具的 `install_bundle` 执行安装。
 
 ---
 
@@ -88,7 +94,9 @@ dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-ed
 
 | 插件版本 | DSH `engines.dsh` 范围 | `@deepseek-ai/cordis` | 已实机/源码验证版本 |
 | :--- | :--- | :--- | :--- |
-| **`1.12.0`**（当前） | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` ～ `0.3.0-rc.1`（Cordis `4.2.0`） |
+| **`1.15.0`**（当前） | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` ～ `0.3.0-rc.1`（Cordis `4.2.0`） |
+| `1.14.0` | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` ～ `0.3.0-rc.1`（Cordis `4.2.0`） |
+| `1.13.0` | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` ～ `0.3.0-rc.1`（Cordis `4.2.0`） |
 | `0.1.x` 旧架构 | 不适用 | — | 已在 DSH `0.2+` 移除目录扫描模式，请使用新版预设存储 |
 
 ---
@@ -118,7 +126,7 @@ dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-ed
 # 语法检查（覆盖 lib/*.js、client.js、tools/pack.mjs）
 npm.cmd run lint
 
-# 运行全部单元测试与宿主集成测试（75+ 用例）
+# 运行全部单元测试与宿主集成测试（80+ 用例）
 npm.cmd test
 
 # 打出带结构自检的规范 .tgz 安装包

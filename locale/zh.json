@@ -1,7 +1,25 @@
 {
   "meta": {
     "title": "预设编辑",
-    "description": "可视化编排自定义 Agent 预设与请求级上下文预填充，为任意预设绑定默认模型与思考强度，并按项目文件夹自动切换默认预设。",
+    "description": "可视化编排主对话预设与子 Agent 专用预设（支持独立的「子 Agent 预设」页签与聊天隐藏）、请求级上下文预填充、预设级固定子 Agent 团队与共享任务面板，以及目录默认与模型绑定。",
     "detail": "README.md"
+  },
+  "tabs": {
+    "presets": "预设库",
+    "subagents": "子 Agent 预设",
+    "models": "默认模型",
+    "projects": "目录默认"
+  },
+  "team": {
+    "sectionTitle": "固定子 Agent 团队与共享任务板",
+    "autoEnableBoard": "会话启动时自动开启共享任务面板",
+    "addMember": "添加团队成员",
+    "memberName": "成员名称",
+    "memberPreset": "基础预设（工具底座）",
+    "memberRole": "角色职责",
+    "memberModel": "专属模型（可选）",
+    "memberWriteScope": "写权限说明（可选）",
+    "memberMaxDepth": "最大委派深度（可选）",
+    "memberSystemPrompt": "专属系统提示词（内联，不生成顶层预设）"
   }
 }

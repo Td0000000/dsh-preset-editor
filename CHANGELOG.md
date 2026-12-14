@@ -4,6 +4,38 @@ All notable changes to `dsh-preset-editor` are documented in this file.
 
 ---
 
+## [1.15.0] - 2026-12-14
+
+### 新增
+- **子 Agent 专用预设（`subagentOnly`）与独立管理页签**：
+  - 预设新增可选字段 `subagentOnly?: boolean`（默认 `false` 且不写入旧数据以保持向后兼容），在新建/编辑页顶部新增「**预设用途（主对话预设 / 子 Agent 预设）**」切换卡片与醒目的「子 Agent 预设」徽章。
+  - **聊天界面隐藏、子代理与团队完整可用**：[lib/index.js](lib/index.js) 在插件生命周期内自动为 `agentPresets.remoteExportList`（即聊天顶部与官方设置页调用的 `@Remote("list")` 出口）安装可卸载实例包装器，隐藏所有 `subagentOnly: true` 预设；同时保持 `agentPresets.list()`、`resolve()`、`mount()`、`llm/stream` 预填充、工具集与默认模型绑定完整生效。
+  - **独立「子 Agent 预设」页签与分组选择器**：[client.js](client.js) 顶层新增独立的「**子 Agent 预设**」标签页（与「预设库」「默认模型」「目录默认」并列），「预设库」仅展示主对话预设；从「子 Agent 预设」新建时默认勾选 `subagentOnly: true` 并在保存/返回时自动回到来源页签；团队成员「基础预设（工具底座）」下拉按「子 Agent 预设（推荐）/ 官方内置预设 / 自定义主预设」分组展示，「默认模型」页同步分组并标注「子 Agent 预设」徽章。
+  - **目录默认安全拦截**：[lib/core.js](lib/core.js) 在 `saveProjectDefaults`、`savePreset` 与 `importPresetData` 中双向拦截将 `subagentOnly` 预设绑定到「目录默认」主会话规则；删除 `subagentOnly` 预设时继续通过 `planPresetDeletion` / `deletePreset` 级联清理团队成员引用。
+
+---
+
+## [1.14.0] - 2026-12-13
+
+### 新增
+- **固定团队成员内联专属系统提示词（`team.members[].systemPrompt`）**：
+  - 支持直接为固定团队成员编写内联系统提示词，并复用现有基础预设（默认 `standard`，或 `minimal` / `ptc` / `chat` / 自定义预设）作为工具底座，**不再向顶层预设列表注册多余子预设**。
+  - **运行时严格隔离注入**：[lib/team-plugin.js](lib/team-plugin.js) 在 `team_delegate`、`subagent/start` 及冷恢复 `agent/created` 时，通过 `child.ctx.systemPrompt.section`（`interpolate: false`，`agent?.id === child.id`）仅向该团队目标子代理实例注入其内联系统提示词，并在 `agent/disposed` 与插件卸载时双端清理；同一基础预设的普通会话、Lead 与同队兄弟子代理均不可见。
+  - **编辑 UI 与数据透传**：[lib/core.js](lib/core.js) 在成员规范化、`buildPresetPlugins()` 与导入/导出中无损保留 `systemPrompt`；[client.js](client.js) 将子预设标签更新为「基础预设（工具底座）」、新建成员默认 `presetId` 为 `standard`，并新增可折叠展开的「专属系统提示词（内联，不生成顶层预设）」编辑区与已配置字数徽标。
+
+---
+
+## [1.13.0] - 2026-12-13
+
+### 新增
+- **预设级固定子 Agent 团队与共享任务面板（按需隔离）**：
+  - 新增导出子插件 [lib/team-plugin.js](lib/team-plugin.js)（`dsh-preset-editor/team-plugin`），仅在勾选「固定子 Agent 团队与共享任务板（`preset-team`）」的自定义预设隔离域内挂载，未勾选预设与官方预设完全隔离不可见。
+  - 在隔离域内自动向根会话注入团队花名册与协作 SOP（`preset-team:roster`）、专属团队工具（`team_roster`、`team_delegate`），联动 `tool-subagent` 的 `allowedAgentPresets`（未勾选 `tool-subagent` 时补充 `tool-subagent-control`）。
+  - 对接 DSH 原生 `@deepseek-ai/dsh-agent-team` 与 `@deepseek-ai/dsh-tool-agent-team`，支持在根会话启动或切换至该预设时自动开启共享任务面板（`ctx.agentTeams.setEnabled(root, true)`），并按成员专属模型或绑定子预设默认模型自动切换子代理模型。
+  - 在预设编辑页新增团队编排配置区（自动开启任务板开关、固定成员增删改、子预设与专属模型选择、写权限说明与 `maxDepth`）；支持成员名称规范化与唯一性校验、删除预设时级联清理其它预设 `team.members` 引用、导入/导出无损保留 `team` 配置。
+
+---
+
 ## [1.12.0] - 2026-12-13
 
 ### 新增与界面重构
