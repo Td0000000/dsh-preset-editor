@@ -1,23 +1,17 @@
-<p align="center">
-  <img src="assets/banner.svg" alt="DSH Preset Editor" width="100%">
-</p>
-
-<div align="center">
+![DSH Preset Editor](assets/banner.svg)
 
 # dsh-preset-editor
 
-**Visual Agent Preset Editor, Request-Level Context Prefill, Preset-Scoped Fixed Subagent Teams & Shared Task Board, Per-Preset Model Binding & Folder Defaults for DeepSeek Harness**
+> **Visual Agent Preset Editor, Hidden Subagent-Only Presets, Preset-Scoped Fixed Subagent Teams & Shared Task Board, Request-Level Context Prefill, Per-Preset Model Binding & Folder Defaults for DeepSeek Harness**
 
-[简体中文](README.md) · **English** · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+[简体中文](README.md) · **English** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/Td0000000/dsh-preset-editor/releases) · [MIT License](LICENSE)
 
-[![Version](https://img.shields.io/badge/version-v1.15.0-2563eb.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.15.0-2563eb.svg)](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.15.0)
 [![DSH Support](https://img.shields.io/badge/DSH-0.2.2--rc.1%20~%200.3.x-0f766e.svg)](#host-compatibility)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4f7cff.svg)](LICENSE)
 [![DSH Web Plugin](https://img.shields.io/badge/DSH-Official%20Standard%20Plugin-8a5cff.svg)](#installation)
 
-</div>
-
-> `dsh-preset-editor` is a community-maintained DeepSeek Harness (DSH) plugin built to the official DSH plugin manifest & detail specification (`dsh.manifestVersion: 1`, `cordis.patch.yml`, `locale/*.json`), not an official DeepSeek AI product.
+`dsh-preset-editor` is a community-maintained DeepSeek Harness (DSH) plugin built to the official DSH plugin manifest, packaging & detail specification (`dsh.manifestVersion: 1`, `cordis.patch.yml`, `locale/*.json`, standard `package/` tarball layout), not an official DeepSeek AI product.
 
 ---
 
@@ -78,8 +72,8 @@ dsh plugin --profile desktop add github:Td0000000/dsh-preset-editor
 dsh plugin --profile desktop add "file:C:/path/to/dsh-preset-editor/dsh-preset-editor-1.15.0.tgz"
 ```
 
-### Option 3: Offline Bundle
-Use [dsh-preset-editor-1.15.0.tgz](dsh-preset-editor-1.15.0.tgz) from the repository root with DSH `plugin_manager` (`install_bundle`).
+### Option 3: Offline Bundle or GitHub Release (Official DSH Tarball Layout)
+Use [dsh-preset-editor-1.15.0.tgz](dsh-preset-editor-1.15.0.tgz) from the repository root or download it from [GitHub Releases v1.15.0](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.15.0), then pass it to DSH `plugin_manager` (`install_bundle`) or **Plugins → Add plugin** (validated `package/` root layout with full `package/package.json`, `cordis.patch.yml`, `locale/*.json`, `icon.svg`, and `lib/team-plugin.js`).
 
 ---
 

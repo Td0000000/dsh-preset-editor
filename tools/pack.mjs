@@ -44,14 +44,35 @@ fs.rmSync(stage, { recursive: true, force: true });
 const stat = fs.statSync(out);
 console.log(`已生成 ${out} (${stat.size} bytes)`);
 
-// 自检：顶层必须是 package/ 且包含 package/package.json
+// 自检：顶层必须是 package/ 且包含 DSH 官方插件清单与关键导出文件
 const listing = execFileSync("tar", ["-tzf", out], { encoding: "utf8" }).trim().split(/\r?\n/);
+const normalizedListing = new Set(listing.map((line) => line.replace(/\/$/, "")));
 if (!listing[0].startsWith("package/")) {
   console.error("打包结构错误：顶层不是 package/，安装后 lib/ 会丢失");
   process.exit(1);
 }
-if (!listing.includes("package/package.json")) {
-  console.error("打包结构错误：缺少 package/package.json，pnpm 安装后无法识别包名与 dsh 清单");
+const requiredFiles = [
+  "package/package.json",
+  "package/cordis.patch.yml",
+  "package/icon.svg",
+  "package/client.js",
+  "package/lib/index.js",
+  "package/lib/core.js",
+  "package/lib/tools.js",
+  "package/lib/team-plugin.js",
+  "package/locale/zh.json",
+  "package/locale/en.json",
+  "package/README.md",
+  "package/README.en.md",
+];
+for (const reqFile of requiredFiles) {
+  if (!normalizedListing.has(reqFile)) {
+    console.error(`打包结构错误：缺少必需文件 ${reqFile}`);
+    process.exit(1);
+  }
+}
+if (pkgJson.dsh?.manifestVersion !== 1 || !pkgJson.dsh?.bundle?.patch) {
+  console.error("打包校验错误：package.json 缺少 dsh.manifestVersion=1 或 dsh.bundle.patch");
   process.exit(1);
 }
-console.log("结构自检通过：顶层 package/ 且包含 package/package.json");
+console.log("结构与 DSH 官方清单自检通过：顶层 package/ 且包含完整 manifest、patch、locale、icon 与入口模块");

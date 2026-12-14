@@ -1,7 +1,7 @@
 {
   "name": "dsh-preset-editor",
   "version": "1.15.0",
-  "description": "DeepSeek Harness visual preset editor: custom agent presets with SYS/USER/ASSISTANT message orchestration, officially localized AI tools, runtime tool awareness, template-variable validation, per-project-folder default presets (custom or official), and per-preset default upstream model with reasoning effort.",
+  "description": "DeepSeek Harness visual preset editor: main presets, hidden subagent-only presets (Subagent Presets tab), fixed subagent teams with shared task board & inline member prompts, SYS/USER/ASSISTANT prefill, per-preset default models, and folder-based preset switching.",
   "author": {
     "name": "Td0000000",
     "url": "https://github.com/Td0000000"
@@ -51,6 +51,8 @@
     "preset-editor",
     "preset",
     "custom-presets",
+    "subagent",
+    "agent-team",
     "agent"
   ],
   "dsh": {

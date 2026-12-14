@@ -1,23 +1,17 @@
-<p align="center">
-  <img src="assets/banner.svg" alt="DSH Preset Editor" width="100%">
-</p>
-
-<div align="center">
+![DSH Preset Editor](assets/banner.svg)
 
 # dsh-preset-editor（预设编辑）
 
-**为 DeepSeek Harness 可视化编排 Agent 预设、请求级上下文预填充、预设级固定子 Agent 团队与共享任务面板、任意预设默认模型与目录默认预设**
+> **为 DeepSeek Harness 可视化编排主对话预设与子 Agent 专用预设、请求级上下文预填充、预设级固定子 Agent 团队与共享任务面板、任意预设默认模型与目录默认预设**
 
-**简体中文** · [English](README.en.md) · [更新日志](CHANGELOG.md) · [MIT License](LICENSE)
+**简体中文** · [English](README.en.md) · [更新日志](CHANGELOG.md) · [Releases](https://github.com/Td0000000/dsh-preset-editor/releases) · [MIT License](LICENSE)
 
-[![Version](https://img.shields.io/badge/version-v1.15.0-2563eb.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v1.15.0-2563eb.svg)](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.15.0)
 [![DSH Support](https://img.shields.io/badge/DSH-0.2.2--rc.1%20~%200.3.x-0f766e.svg)](#宿主版本兼容)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4f7cff.svg)](LICENSE)
 [![DSH Web Plugin](https://img.shields.io/badge/DSH-Official%20Standard%20Plugin-8a5cff.svg)](#安装方式)
 
-</div>
-
-> `dsh-preset-editor` 是面向 DeepSeek Harness（DSH）的社区维护插件，按照 DSH 官方插件清单（`dsh.manifestVersion: 1`、`cordis.patch.yml`、`locale/*.json`）构建，并非 DeepSeek AI 官方产品。
+`dsh-preset-editor` 是面向 DeepSeek Harness（DSH）的社区维护插件，严格按照 DSH 官方插件规范（`dsh.manifestVersion: 1`、`cordis.patch.yml`、`locale/*.json`、`exports` 与 npm 规范包布局 `package/`）构建，并非 DeepSeek AI 官方产品。
 
 ---
 
@@ -84,9 +78,9 @@ dsh plugin --profile desktop add github:Td0000000/dsh-preset-editor
 dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-editor-1.15.0.tgz"
 ```
 
-### 方式三：离线安装（使用仓库自带的 `.tgz`）
+### 方式三：离线包或 GitHub Release 安装（符合 DSH 官方标准包格式）
 
-仓库根目录随版本提供编译检验完毕的 npm 标准格式包 [dsh-preset-editor-1.15.0.tgz](dsh-preset-editor-1.15.0.tgz)（顶层为 `package/` 且包含完整 `package/package.json`），可直接传给 DSH 的 `plugin_manager` 工具的 `install_bundle` 执行安装。
+仓库根目录与 [GitHub Releases v1.15.0](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.15.0) 均提供结构自检通过的标准 npm 包 [dsh-preset-editor-1.15.0.tgz](dsh-preset-editor-1.15.0.tgz)（顶层为 `package/`，含完整 `package/package.json`、`cordis.patch.yml`、`locale/*.json`、`icon.svg`、`lib/team-plugin.js` 与 `client.js`），可直接通过 DSH `plugin_manager`（`install_bundle`）或 **设置 → 插件 → 添加插件** 安装（支持本地绝对路径、`github:Td0000000/dsh-preset-editor` 或 Release `.tgz` 直链）。
 
 ---
 
@@ -103,9 +97,11 @@ dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-ed
 
 ## 使用指南
 
-- **预设库**：「设置 → 预设编辑 → 预设库」浏览、搜索、导入或导出自定义预设；点击「新建预设」编排 `system`、`user`、`assistant` 条目与 AI 工具。
-- **默认模型**：「预设编辑 → 默认模型」为自定义预设或官方内置预设绑定默认 Provider、模型与思考强度；编辑单个预设时也可直接设置。
-- **目录默认**：「预设编辑 → 目录默认」打开总开关，选择项目文件夹与目标预设，点「添加到草稿」并保存。
+- **预设库**：「设置 → 预设编辑 → 预设库」管理主对话预设，支持搜索、导入/导出与团队成员引用检查；点击「新建预设」编排 `system`、`user`、`assistant` 条目与 AI 工具。
+- **子 Agent 预设**：「设置 → 预设编辑 → 子 Agent 预设」独立管理仅用于子代理与固定团队的专用预设（`subagentOnly: true`），对聊天预设选择器隐藏，可在团队成员「基础预设（工具底座）」中优先选用。
+- **固定子 Agent 团队**：编辑主预设时在 AI 工具勾选 `preset-team`，即可配置自动开启共享任务板、固定成员名称、职责、基础预设、内联专属系统提示词、专属模型与 `maxDepth`。
+- **默认模型**：「预设编辑 → 默认模型」按「自定义主预设 / 子 Agent 预设 / 官方内置预设」分组绑定默认 Provider、模型与思考强度。
+- **目录默认**：「预设编辑 → 目录默认」打开总开关，选择项目文件夹与主对话预设，点「添加到草稿」并保存（自动过滤 `subagentOnly` 预设）。
 - **预设说明**：右上角随时点击「预设说明」查看 DSH `0.3.0-rc.1` 实时核对过的变量语法、运行时上下文清单与压缩行为说明。
 
 ---
@@ -126,7 +122,7 @@ dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-ed
 # 语法检查（覆盖 lib/*.js、client.js、tools/pack.mjs）
 npm.cmd run lint
 
-# 运行全部单元测试与宿主集成测试（80+ 用例）
+# 运行全部单元测试与宿主集成测试（87 条用例）
 npm.cmd test
 
 # 打出带结构自检的规范 .tgz 安装包
