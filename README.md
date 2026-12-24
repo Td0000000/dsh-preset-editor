@@ -6,8 +6,8 @@
 
 **简体中文** · [English](README.en.md) · [更新日志](CHANGELOG.md) · [Releases](https://github.com/Td0000000/dsh-preset-editor/releases) · [MIT License](LICENSE)
 
-[![Version](https://img.shields.io/badge/version-v1.15.0-2563eb.svg)](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.15.0)
-[![DSH Support](https://img.shields.io/badge/DSH-0.2.2--rc.1%20~%200.3.x-0f766e.svg)](#宿主版本兼容)
+[![Version](https://img.shields.io/badge/version-v1.17.0-2563eb.svg)](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.17.0)
+[![DSH Support](https://img.shields.io/badge/DSH-0.4.0--alpha.1%2B-0f766e.svg)](#宿主版本兼容)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4f7cff.svg)](LICENSE)
 [![DSH Web Plugin](https://img.shields.io/badge/DSH-Official%20Standard%20Plugin-8a5cff.svg)](#安装方式)
 
@@ -23,9 +23,10 @@
 - **消息角色与工具组合**：支持编排 `system`（Persona 系统人格）+ `user` / `assistant`（请求级预填充）+ 官方中文标注的内置 AI 工具集合，并可在弹窗中只读查看其它第三方插件提供的运行时工具。
 - **实时模板校验与快捷插入**：编辑器支持一键追加 `{{model}}` / `{{provider}}`，并按 DSH `dsh-system-prompt` 解析规则实时检查未注册或嵌套花括号变量，防止保存到损坏配置。
 
-### 2. 任意预设默认模型与思考强度
-- 在「**预设编辑 → 默认模型**」独立页签中，统一分组展示**自定义预设**与全部**官方内置预设**（标准 / 聊天 / 极简 / PTC / 创造模式）。
+### 2. 任意预设默认模型与「子代理多模型用途说明」
+- 在「**预设编辑 → 默认模型**」独立页签中，统一分组展示**自定义主预设**、**子 Agent 预设**与全部**官方内置预设**（标准 / 聊天 / 极简 / PTC / 创造模式）。
 - 实时读取 DSH 上游模型目录（兼容 `modelController.catalog()` 与 `sessionController.modelCatalog()`），可为任意预设绑定首选 Provider、模型及思考强度；仅写入当前会话，不修改全局默认，且**尊重用户手动切换的选择**。
+- **子代理多模型用途说明**：严格默认空值（零预填充），自动绑定 DSH 原生「子代理多选模型」开关与会话子代理多模型工具能力——开启且有内容时原文注入，关闭或留空自动失效。
 
 ### 3. 按项目文件夹自动切换默认预设
 - 在「**预设编辑 → 目录默认**」配置工作目录规则（支持调用 DSH 原生文件夹选择器）。
@@ -61,8 +62,8 @@
 把下面这段话直接发给 DeepSeek Harness 里的 Agent：
 
 ```text
-请帮我把 Td0000000/dsh-preset-editor（v1.15.0）安装到当前 DSH profile：
-目标 spec 使用 github:Td0000000/dsh-preset-editor（或者下载该仓库根目录的 dsh-preset-editor-1.15.0.tgz 用本地路径安装），
+请帮我把 Td0000000/dsh-preset-editor（v1.17.0）安装到当前 DSH profile：
+目标 spec 使用 github:Td0000000/dsh-preset-editor（或者下载该仓库根目录的 dsh-preset-editor-1.17.0.tgz 用本地路径安装），
 看到 application=applied 后告诉我重启 DeepSeek Harness。
 ```
 
@@ -75,12 +76,12 @@
 dsh plugin --profile desktop add github:Td0000000/dsh-preset-editor
 
 # 或安装本地克隆目录中的离线安装包
-dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-editor-1.15.0.tgz"
+dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-editor-1.17.0.tgz"
 ```
 
 ### 方式三：离线包或 GitHub Release 安装（符合 DSH 官方标准包格式）
 
-仓库根目录与 [GitHub Releases v1.15.0](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.15.0) 均提供结构自检通过的标准 npm 包 [dsh-preset-editor-1.15.0.tgz](dsh-preset-editor-1.15.0.tgz)（顶层为 `package/`，含完整 `package/package.json`、`cordis.patch.yml`、`locale/*.json`、`icon.svg`、`lib/team-plugin.js` 与 `client.js`），可直接通过 DSH `plugin_manager`（`install_bundle`）或 **设置 → 插件 → 添加插件** 安装（支持本地绝对路径、`github:Td0000000/dsh-preset-editor` 或 Release `.tgz` 直链）。
+仓库根目录与 [GitHub Releases v1.17.0](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.17.0) 均提供结构自检通过的标准 npm 包 [dsh-preset-editor-1.17.0.tgz](dsh-preset-editor-1.17.0.tgz)（顶层为 `package/`，含完整 `package/package.json`、`cordis.patch.yml`、`locale/*.json`、`icon.svg`、`lib/team-plugin.js` 与 `client.js`），可直接通过 DSH `plugin_manager`（`install_bundle`）或 **设置 → 插件 → 添加插件** 安装（支持本地绝对路径、`github:Td0000000/dsh-preset-editor` 或 Release `.tgz` 直链）。
 
 ---
 
@@ -88,7 +89,9 @@ dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-ed
 
 | 插件版本 | DSH `engines.dsh` 范围 | `@deepseek-ai/cordis` | 已实机/源码验证版本 |
 | :--- | :--- | :--- | :--- |
-| **`1.15.0`**（当前） | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` ～ `0.3.0-rc.1`（Cordis `4.2.0`） |
+| **`1.17.0`**（当前） | `^0.4.0-alpha.1` | `^4.1.0 \|\| ^4.2.0-alpha.3` | DSH `0.4.0-alpha.1`（Cordis `4.2.2-alpha.3`） |
+| `1.16.0` | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` ～ `0.3.0-rc.1`（Cordis `4.2.0`） |
+| `1.15.0` | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` ～ `0.3.0-rc.1`（Cordis `4.2.0`） |
 | `1.14.0` | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` ～ `0.3.0-rc.1`（Cordis `4.2.0`） |
 | `1.13.0` | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` ～ `0.3.0-rc.1`（Cordis `4.2.0`） |
 | `0.1.x` 旧架构 | 不适用 | — | 已在 DSH `0.2+` 移除目录扫描模式，请使用新版预设存储 |
@@ -102,7 +105,7 @@ dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-ed
 - **固定子 Agent 团队**：编辑主预设时在 AI 工具勾选 `preset-team`，即可配置自动开启共享任务板、固定成员名称、职责、基础预设、内联专属系统提示词、专属模型与 `maxDepth`。
 - **默认模型**：「预设编辑 → 默认模型」按「自定义主预设 / 子 Agent 预设 / 官方内置预设」分组绑定默认 Provider、模型与思考强度。
 - **目录默认**：「预设编辑 → 目录默认」打开总开关，选择项目文件夹与主对话预设，点「添加到草稿」并保存（自动过滤 `subagentOnly` 预设）。
-- **预设说明**：右上角随时点击「预设说明」查看 DSH `0.3.0-rc.1` 实时核对过的变量语法、运行时上下文清单与压缩行为说明。
+- **预设说明**：右上角随时点击「预设说明」查看 DSH `0.4.0-alpha.1` 实时核对过的变量语法、运行时上下文清单与压缩行为说明。
 
 ---
 
@@ -122,7 +125,7 @@ dsh plugin --profile desktop add "file:C:/路径/dsh-preset-editor/dsh-preset-ed
 # 语法检查（覆盖 lib/*.js、client.js、tools/pack.mjs）
 npm.cmd run lint
 
-# 运行全部单元测试与宿主集成测试（87 条用例）
+# 运行全部单元测试与宿主集成测试（92 条用例）
 npm.cmd test
 
 # 打出带结构自检的规范 .tgz 安装包

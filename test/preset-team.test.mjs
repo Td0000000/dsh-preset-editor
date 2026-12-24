@@ -74,8 +74,7 @@ test("向后兼容与未勾选严格隔离：旧文档无 team 字段正常加�
 
   const legacyPlugins = core.buildPresetPlugins(doc.presets.legacy, { agentPresets: true });
   assert.equal(legacyPlugins.some((p) => p.name === "dsh-preset-editor/team-plugin"), false);
-  const legacyDelegation = legacyPlugins.find((p) => p.id === "delegation");
-  const legacySubagent = legacyDelegation?.config?.find((r) => r.id === "tool-subagent");
+  const legacySubagent = legacyPlugins.find((p) => p.id === "tool-subagent");
   assert.equal(legacySubagent?.config?.allowedAgentPresets, undefined);
 
   // 即使历史配置里曾留有成员，只要未勾选 preset-team，buildPresetPlugins 也绝不注入
@@ -93,7 +92,7 @@ test("向后兼容与未勾选严格隔离：旧文档无 team 字段正常加�
   const uncheckedPlugins = core.buildPresetPlugins(uncheckedWithDraft, { agentPresets: true });
   assert.equal(uncheckedPlugins.some((p) => p.name === "dsh-preset-editor/team-plugin"), false);
   assert.equal(uncheckedPlugins.some((p) => p.id === "team-subagent-control"), false);
-  const uncheckedSub = uncheckedPlugins.find((p) => p.id === "delegation")?.config?.find((r) => r.id === "tool-subagent");
+  const uncheckedSub = uncheckedPlugins.find((p) => p.id === "tool-subagent");
   assert.equal(uncheckedSub?.config?.allowedAgentPresets, undefined);
 
   // 显式传 enabledTools（未包含 preset-team）但 team.enabled 仍为 true 时，enabledTools 优先（team.enabled 收敛为 false）
@@ -184,8 +183,7 @@ test("勾选 preset-team 后 buildPresetPlugins 正确注入 team-plugin、联�
   assert.equal(teamRow.config.members[2].effectiveModel, undefined);
 
   // tool-subagent 联动 allowedAgentPresets（去重）
-  const delegation = plugins.find((p) => p.id === "delegation");
-  const subRow = delegation?.config?.find((r) => r.id === "tool-subagent");
+  const subRow = plugins.find((p) => p.id === "tool-subagent");
   assert.deepEqual(subRow?.config?.allowedAgentPresets, ["review-preset", "coder-preset"]);
   assert.equal(plugins.some((p) => p.id === "team-subagent-control"), false, "已有 tool-subagent 时不重复挂载 control");
 
@@ -923,8 +921,7 @@ test("subagentOnly：规范化、向后兼容、导入导出与目录默认双�
     agentPresets: true,
     findPresetModel: (id) => core.findPresetModelBinding(core.loadPresetsDoc(), id),
   });
-  const delegation = built.find((p) => p.id === "delegation");
-  const subRow = delegation?.config?.find((r) => r.id === "tool-subagent");
+  const subRow = built.find((p) => p.id === "tool-subagent");
   assert.deepEqual(subRow?.config?.allowedAgentPresets, ["sub-auditor"]);
   const teamRow = built.find((p) => p.name === "dsh-preset-editor/team-plugin");
   assert.deepEqual(teamRow?.config?.members?.[0]?.effectiveModel, {
@@ -1142,4 +1139,201 @@ test("subagentOnly 运行时：聊天选择器隐藏过滤、内部解析/子代
   assert.equal(Object.hasOwn(realRegistry, "remoteExportList"), false);
   const restoredList = await proxiedRegistry.remoteExportList();
   assert.deepEqual(restoredList.presets.map((p) => p.id), ["standard", "visible-main", "hidden-sub"]);
+});
+
+test("subagentModelGuide：默认空不注入、多选模型开关自动联动、无能力预设不注入、原文注入与全库导入导出", async () => {
+  // 1) 默认空文档 -> subagentModelGuide 缺省且 normalizeDoc 视为无内容（空）
+  const emptyDoc = core.normalizeDoc({ version: 3, presets: {} });
+  assert.equal(emptyDoc.subagentModelGuide, undefined);
+
+  // 全库导入导出保留
+  const savedRes = await core.saveSubagentModelGuide("use flash for search\nuse reasoner {{raw}} for review");
+  assert.equal(savedRes.subagentModelGuide, "use flash for search\nuse reasoner {{raw}} for review");
+  const fullSnapshot = core.loadPresetsDoc();
+  assert.equal(fullSnapshot.subagentModelGuide, "use flash for search\nuse reasoner {{raw}} for review");
+
+  writeDoc({ version: 3, presets: {}, presetModels: {}, projectDefaults: { enabled: false, rules: [] } });
+  const restored = await core.importPresetData({
+    version: 3,
+    presets: {},
+    subagentModelGuide: "use flash for search\nuse reasoner {{raw}} for review",
+  });
+  assert.equal(restored.subagentModelGuide, "use flash for search\nuse reasoner {{raw}} for review");
+
+  // 2) 运行时自动识别 + HTTP 路由 + 实时开关联动
+  const hostIndex = await import("../lib/index.js");
+  let selectionToggle = true;
+  let selectionRoutes = [{ provider: "deepseek", model: "deepseek-reasoner" }];
+
+  const standardAgent = {
+    id: "agent-standard",
+    ctx: {
+      tools: {
+        getAll: () => [
+          { name: "list_subagent_models", parameters: { provider: {}, model: {} } },
+          { name: "subagent", parameters: { prompt: {}, provider: {}, model: {} } },
+        ],
+      },
+    },
+  };
+  const ptcAgent = {
+    id: "agent-ptc",
+    ctx: {},
+  };
+  const chatAgent = {
+    id: "agent-chat",
+    ctx: {
+      tools: {
+        getAll: () => [{ name: "web_search", parameters: { query: {} } }],
+      },
+    },
+  };
+
+  const registeredSections = [];
+  const routes = [];
+  const cleanups = [];
+
+  const subagentModelSelection = {
+    config: {
+      enabled: { get: () => selectionToggle },
+      allowedModels: { get: () => selectionRoutes },
+    },
+    allowedRoutes() {
+      if (!selectionToggle) return undefined;
+      if (selectionRoutes.length === 0) {
+        throw new Error("enabled subagent model selection requires at least one allowed model");
+      }
+      return selectionRoutes;
+    },
+  };
+
+  const fakeCtx = {
+    agentPresets: {
+      get defaultId() {
+        return "standard";
+      },
+      list: async () => [{ id: "standard", name: "standard", order: 10 }],
+      register: async () => () => {},
+      resolve: async (id) => ({ id }),
+      composedPreset: () => undefined,
+    },
+    agents: {
+      get: () => undefined,
+      turnBoundaryOf: () => ({ openTurnStartSeq: null, lastTurn: 0 }),
+    },
+    tools: {
+      getAll: (scope) => {
+        if (scope === ptcAgent) {
+          return [{ name: "subagent", parameters: { properties: { prompt: {}, provider: {}, model: {} } } }];
+        }
+        return [];
+      },
+    },
+    systemPrompt: {
+      getSectionOrder: () => 700,
+      section: (def) => {
+        registeredSections.push(def);
+        return () => {};
+      },
+    },
+    on: () => () => {},
+    effect: (fn) => {
+      const c = fn();
+      if (typeof c === "function") cleanups.push(c);
+      return () => {};
+    },
+    inject: (deps, cb) => {
+      if (Array.isArray(deps) && deps.includes("systemPrompt")) {
+        cb({ systemPrompt: fakeCtx.systemPrompt });
+      }
+      if (Array.isArray(deps) && deps.includes("webServer")) {
+        cb({
+          effect: fakeCtx.effect,
+          webServer: {
+            register: (r) => {
+              routes.push(r);
+              return () => {};
+            },
+          },
+        });
+      }
+      return () => {};
+    },
+    get: (k) => {
+      if (k === "subagentModelSelection") return subagentModelSelection;
+      if (k === "tools") return fakeCtx.tools;
+      if (k === "agentPresets") return fakeCtx.agentPresets;
+      return undefined;
+    },
+  };
+
+  hostIndex.apply(fakeCtx);
+  try {
+    await new Promise((r) => setTimeout(r, 20));
+    const guideSection = registeredSections.find((s) => s.name === "preset-editor:subagent-model-guide");
+    assert.ok(guideSection);
+    assert.equal(guideSection.interpolate, false);
+
+    // A) 多选开启 + 文本非空 + standard / ptc（均具多模型子代理工具）-> 原样注入（无任何包装）
+    assert.equal(guideSection.text({ agent: standardAgent }), "use flash for search\nuse reasoner {{raw}} for review");
+    assert.equal(guideSection.text({ agent: ptcAgent }), "use flash for search\nuse reasoner {{raw}} for review");
+
+    // B) chat 等无子代理多模型工具的会话 -> 不注入
+    assert.equal(guideSection.text({ agent: chatAgent }), "");
+
+    // C) DSH 开关关闭 -> 下一轮立即自动失效
+    selectionToggle = false;
+    assert.equal(guideSection.text({ agent: standardAgent }), "");
+
+    // D) 开关打开但未授权任何模型（allowedRoutes 抛错）-> 也不注入
+    selectionToggle = true;
+    selectionRoutes = [];
+    assert.equal(guideSection.text({ agent: standardAgent }), "");
+    assert.equal(hostIndex.probeSubagentModelSelection(fakeCtx).enabled, false);
+
+    // 恢复授权模型 -> 重新生效
+    selectionRoutes = [{ provider: "deepseek", model: "deepseek-chat" }];
+    assert.equal(guideSection.text({ agent: standardAgent }), "use flash for search\nuse reasoner {{raw}} for review");
+    assert.equal(hostIndex.probeSubagentModelSelection(fakeCtx).enabled, true);
+
+    // E) HTTP 接口保存清空 + /state 返回
+    const postGuide = routes.find((r) => r.path === "/dsh-preset-editor/subagent-model-guide");
+    const getState = routes.find((r) => r.path === "/dsh-preset-editor/state");
+    assert.ok(postGuide && getState);
+
+    const makePostReq = (obj) => {
+      const s = (async function* () {
+        yield Buffer.from(JSON.stringify(obj));
+      })();
+      s.method = "POST";
+      return s;
+    };
+
+    let postBody = "";
+    await postGuide.handler(makePostReq({ guide: "" }), { writeHead: () => {}, end: (b) => { postBody = b; } });
+    const clearedJson = JSON.parse(postBody);
+    assert.equal(clearedJson.ok, true);
+    assert.equal(clearedJson.subagentModelGuide, "");
+    // 内容为空时即使开关开启也不注入任何字符
+    assert.equal(guideSection.text({ agent: standardAgent }), "");
+
+    // 通过 HTTP 写入新说明并在 GET /state 检查
+    await postGuide.handler(
+      makePostReq({ guide: "model A -> fast\nmodel B -> deep" }),
+      { writeHead: () => {}, end: (b) => { postBody = b; } },
+    );
+    assert.equal(JSON.parse(postBody).subagentModelGuide, "model A -> fast\nmodel B -> deep");
+
+    let stateBody = "";
+    await getState.handler(
+      { method: "GET", url: "/dsh-preset-editor/state" },
+      { writeHead: () => {}, end: (b) => { stateBody = b; } },
+    );
+    const stateJson = JSON.parse(stateBody);
+    assert.equal(stateJson.subagentModelGuide, "model A -> fast\nmodel B -> deep");
+    assert.equal(stateJson.subagentModelSelection.enabled, true);
+    assert.equal(guideSection.text({ agent: standardAgent }), "model A -> fast\nmodel B -> deep");
+  } finally {
+    for (const cleanup of cleanups) await cleanup();
+  }
 });

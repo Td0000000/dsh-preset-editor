@@ -4,6 +4,32 @@ All notable changes to `dsh-preset-editor` are documented in this file.
 
 ---
 
+## [1.17.0] - 2026-12-24
+
+### 兼容性修复（DSH `0.4.0-alpha.1`）
+- **解除启动拦截**：将 `engines.dsh` 从 `>=0.2.2-rc.1 <0.4.0-0` 调整为 `^0.4.0-alpha.1`，并同步 Cordis peer 范围，插件不再因版本声明被 DSH 直接跳过。
+- **修复预设挂载失败**：DSH `0.4.0-alpha.1` 已移除 `@deepseek-ai/dsh-workflow-ptc` 与 `@deepseek-ai/dsh-tool-workflow`。`tool-subagent` 工具组不再生成这两个已不存在的插件行，避免所有默认启用子代理工具的自定义预设变成 broken。
+- **对齐官方预设立插件结构**：子代理相关行（`tool-subagent-control` / `tool-subagent` / `tool-subagent-fork`）改为按官方 `standard` 预设平铺，不再包裹已无意义的 `workflowEngine` 隔离组；团队成员联动仍直接写入 `tool-subagent.config.allowedAgentPresets`。
+- **对齐官方 `0.4` 预设行为**：为自定义预设补充 `@deepseek-ai/dsh-progress-updates` 进度更新提示行，并复用 `@deepseek-ai/dsh-agent-preset` 自带 `skills` 目录作为 `skill-filesystem.customSkillDirs`，使自定义预设的能力与官方 `standard` 预设保持一致。
+- **测试与文档**：新增 DSH 0.4 兼容性回归测试（共 92 条用例），更新 README 兼容表、安装版本与变更日志。
+
+### 升级说明
+- 存储格式仍为 `DOC_VERSION = 3`，`$DSH_HOME/preset-editor.json` 无需迁移；已有预设会自动按新的插件行重新注册。
+
+---
+
+## [1.16.0] - 2026-12-14
+
+### 新增
+- **子代理多模型用途说明（`subagentModelGuide`）自动联动注入**：
+  - 自动绑定 DSH 原生 `@deepseek-ai/dsh-tool-subagent/model-selection-settings`（`subagentModelSelection`）服务开关及当前会话子代理多模型工具能力（`list_subagent_models` / 带 `provider`+`model` 的 `subagent` 工具）：
+    - 当 DSH 原生「子代理多选模型」打开且当前会话具备多选模型子代理（覆盖 `standard` / `ptc` / `cordis` 与自定义预设）时，向 `systemPrompt` 原样注入用户配置的说明文本（`interpolate: false`，不注入任何标题、模板或包装）；
+    - 当 DSH 开关关闭、`chat`/`minimal` 等无子代理多选能力预设，或用户留空时自动失效不注入。
+  - **严格零预填充**：默认值始终为 `""`，不内置任何模板文本或输入框 `placeholder` 示例，完全由用户输入。
+  - 在「**默认模型**」页签新增「子代理多模型用途说明」卡片，展示实时自动探测徽章（`未填写 · 当前不注入` / `已开启 · 自动生效` / `未开启 · 自动失效`）、纯空白文本域与「保存 / 清空」按钮；新增 `POST /dsh-preset-editor/subagent-model-guide`，全库导入/导出无损保留。
+
+---
+
 ## [1.15.0] - 2026-12-14
 
 ### 新增

@@ -1,7 +1,7 @@
 {
   "name": "dsh-preset-editor",
-  "version": "1.15.0",
-  "description": "DeepSeek Harness visual preset editor: main presets, hidden subagent-only presets (Subagent Presets tab), fixed subagent teams with shared task board & inline member prompts, SYS/USER/ASSISTANT prefill, per-preset default models, and folder-based preset switching.",
+  "version": "1.17.0",
+  "description": "DeepSeek Harness 0.4 visual preset editor: main presets, hidden subagent-only presets (Subagent Presets tab), fixed subagent teams with shared task board & inline member prompts, auto-linked subagent multi-model usage guide, SYS/USER/ASSISTANT prefill, per-preset default models, and folder-based preset switching.",
   "author": {
     "name": "Td0000000",
     "url": "https://github.com/Td0000000"
@@ -71,10 +71,10 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.4.0-0",
+    "dsh": "^0.4.0-alpha.1",
     "node": ">=20.19.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.1.0"
+    "@deepseek-ai/cordis": "^4.1.0 || ^4.2.0-alpha.3"
   }
 }

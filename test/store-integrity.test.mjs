@@ -121,7 +121,7 @@ test("savePreset：默认拒绝用已存在的 ID 覆盖", async () => {
   );
 });
 
-test("0.3.x 工具行与 normalizePreset：保留 tool-cordis 并按 env 开关；对齐 tool-fs / subagent-control / tool-document", () => {
+test("0.4.x 工具行与 normalizePreset：保留 tool-cordis 并按 env 开关；对齐 tool-fs / 平铺 subagent-control / tool-document", () => {
   const norm = core.normalizePreset({
     ...preset("with-tools"),
     enabledTools: ["time-context", "tool-cordis", "tool-fs", "tool-subagent", "tool-document"],
@@ -142,9 +142,9 @@ test("0.3.x 工具行与 normalizePreset：保留 tool-cordis 并按 env 开关�
   const docRow = rowsWithInspect.find((r) => r.id === "tool-document");
   assert.equal(docRow?.name, "@deepseek-ai/dsh-tool-document");
 
-  const delegation = rowsWithInspect.find((r) => r.id === "delegation");
-  const subCtrl = delegation?.config?.find((r) => r.id === "tool-subagent-control");
+  const subCtrl = rowsWithInspect.find((r) => r.id === "tool-subagent-control");
   assert.deepEqual(subCtrl?.config, { interrupt: false });
+  assert.equal(rowsWithInspect.some((r) => r.id === "delegation"), false, "0.4 起子代理行不再包在 delegation 隔离组里");
 });
 
 test("savePreset：overwrite 显式覆盖、rename 自动另存", async () => {

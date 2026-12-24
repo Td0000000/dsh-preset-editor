@@ -995,6 +995,12 @@ window.__ModuleLoader__.load({
       const [expandedMemberPrompts, setExpandedMemberPrompts] = useState({});
       const [modelBusy, setModelBusy] = useState(false);
 
+      // 子代理多模型用途说明（默认 ""，零预填充，自动绑定 DSH subagentModelSelection 开关）
+      const [subagentModelGuideSaved, setSubagentModelGuideSaved] = useState("");
+      const [subagentModelGuideDraft, setSubagentModelGuideDraft] = useState("");
+      const [subagentModelSelection, setSubagentModelSelection] = useState(null);
+      const [guideBusy, setGuideBusy] = useState(false);
+
       const fileInputRef = useRef(null);
 
       // 注入作用域样式
@@ -1031,6 +1037,22 @@ window.__ModuleLoader__.load({
       };
 
       // 加载所有预设与状态
+      const syncGuideFromPayload = (d) => {
+        const nextSaved =
+          typeof d?.subagentModelGuide === "string"
+            ? d.subagentModelGuide
+            : typeof d?.doc?.subagentModelGuide === "string"
+            ? d.doc.subagentModelGuide
+            : "";
+        setSubagentModelGuideSaved((prevSaved) => {
+          setSubagentModelGuideDraft((prevDraft) => (prevDraft === prevSaved ? nextSaved : prevDraft));
+          return nextSaved;
+        });
+        if (d?.subagentModelSelection !== undefined) {
+          setSubagentModelSelection(d.subagentModelSelection || null);
+        }
+      };
+
       const loadState = useCallback(() => {
         setBusy(true);
         fetch("/dsh-preset-editor/state", { cache: "no-store" })
@@ -1041,6 +1063,7 @@ window.__ModuleLoader__.load({
               setProjectInfo(d.projectDefaultsInfo || null);
               setProjectRuntime(d.projectRuntime || null);
               setPresetRoster(d.presetRoster || []);
+              syncGuideFromPayload(d);
             } else {
               setNotice({ kind: "error", text: "读取预设失败: " + (d.error || "") });
             }
@@ -1061,6 +1084,7 @@ window.__ModuleLoader__.load({
               setProjectRuntime(d.projectRuntime || null);
               setPresetRoster(d.presetRoster || []);
               setProjectDraft(cloneProjectDefaults(d.doc && d.doc.projectDefaults));
+              syncGuideFromPayload(d);
             } else {
               setNotice({ kind: "error", text: "读取目录默认预设失败: " + (d.error || "") });
             }
@@ -1089,6 +1113,9 @@ window.__ModuleLoader__.load({
         fetch("/dsh-preset-editor/models", { cache: "no-store" })
           .then((r) => r.json())
           .then((d) => {
+            if (d.subagentModelSelection !== undefined || typeof d.subagentModelGuide === "string") {
+              syncGuideFromPayload(d);
+            }
             if (d.ok) {
               setModelCatalog(d);
             } else {
@@ -1103,6 +1130,37 @@ window.__ModuleLoader__.load({
             setNotice({ kind: "error", text: "读取模型目录失败: " + errMsg });
           })
           .finally(() => setModelBusy(false));
+      }, []);
+
+      // 保存或清空「子代理多模型用途说明」
+      const handleSaveSubagentModelGuide = useCallback((nextText) => {
+        setGuideBusy(true);
+        const payload = typeof nextText === "string" ? nextText : "";
+        return fetch("/dsh-preset-editor/subagent-model-guide", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ guide: payload }),
+        })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.ok) {
+              if (d.doc) setDoc(d.doc);
+              const savedVal = typeof d.subagentModelGuide === "string" ? d.subagentModelGuide : "";
+              setSubagentModelGuideSaved(savedVal);
+              setSubagentModelGuideDraft(savedVal);
+              if (d.subagentModelSelection !== undefined) {
+                setSubagentModelSelection(d.subagentModelSelection || null);
+              }
+              setNotice({
+                kind: "ok",
+                text: savedVal ? "已保存子代理多模型用途说明。" : "已清空子代理多模型用途说明，当前不再注入。",
+              });
+            } else {
+              setNotice({ kind: "error", text: "保存失败: " + (d.error || "") });
+            }
+          })
+          .catch((e) => setNotice({ kind: "error", text: "保存失败: " + e.message }))
+          .finally(() => setGuideBusy(false));
       }, []);
 
       // 保存/清除任意预设的默认模型绑定
@@ -2239,6 +2297,62 @@ window.__ModuleLoader__.load({
             }, h(Icon, { name: "refresh", size: 13 }), modelBusy ? "刷新中…" : "刷新模型目录"),
           ),
 
+          // 子代理多模型用途说明（默认空，无任何预填充/示例，自动绑定 DSH subagentModelSelection 开关）
+          (() => {
+            const guideNonEmpty = subagentModelGuideSaved.trim().length > 0;
+            const guideDirty = subagentModelGuideDraft !== subagentModelGuideSaved;
+            const selectionEnabled = Boolean(subagentModelSelection && subagentModelSelection.enabled);
+            const badgeNode = !guideNonEmpty
+              ? h("span", { className: "dsh-pe-pill" }, "未填写 · 当前不注入")
+              : selectionEnabled
+              ? h("span", { className: "dsh-pe-pill dsh-pe-pill-success" },
+                  h("span", { className: "dsh-pe-dot is-on" }), "已开启 · 自动生效")
+              : h("span", { className: "dsh-pe-pill dsh-pe-pill-warn" },
+                  h("span", { className: "dsh-pe-dot is-warn" }), "未开启 · 自动失效");
+
+            return h("div", { className: "dsh-pe-card" },
+              h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px", flexWrap: "wrap" } },
+                h("div", { style: { flex: 1, minWidth: "240px" } },
+                  h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                    h("span", { className: "dsh-pe-section-title" }, "子代理多模型用途说明"),
+                    badgeNode,
+                    guideDirty
+                      ? h("span", { className: "dsh-pe-pill dsh-pe-pill-warn" }, "未保存")
+                      : null,
+                  ),
+                  h("div", { className: "dsh-pe-section-sub", style: { marginTop: "4px" } },
+                    "自动绑定 DSH 原生子代理多选模型开关：在 DSH 开启多选模型时向支持多选模型的会话原文注入下方内容，关闭或留空自动失效。"),
+                ),
+                h("div", { style: { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" } },
+                  h("button", {
+                    type: "button",
+                    className: "dsh-pe-btn dsh-pe-btn-sm " + (guideDirty ? "dsh-pe-btn-primary" : ""),
+                    disabled: guideBusy || !guideDirty,
+                    onClick: () => handleSaveSubagentModelGuide(subagentModelGuideDraft),
+                  }, h(Icon, { name: "check", size: 13 }), guideBusy ? "保存中…" : "保存"),
+                  (subagentModelGuideDraft.length > 0 || subagentModelGuideSaved.length > 0)
+                    ? h("button", {
+                        type: "button",
+                        className: "dsh-pe-btn dsh-pe-btn-sm dsh-pe-btn-ghost",
+                        disabled: guideBusy,
+                        onClick: () => handleSaveSubagentModelGuide(""),
+                      }, "清空")
+                    : null,
+                ),
+              ),
+              h("textarea", {
+                className: "dsh-pe-textarea",
+                style: { minHeight: "100px" },
+                value: subagentModelGuideDraft,
+                onChange: (e) => setSubagentModelGuideDraft(e.target.value),
+              }),
+              subagentModelSelection && subagentModelSelection.detail
+                ? h("div", { style: { fontSize: "11.5px", color: "var(--dsh-pe-dim)" } },
+                    subagentModelSelection.detail)
+                : null,
+            );
+          })(),
+
           catalogFailed
             ? h("div", { className: "dsh-pe-banner dsh-pe-banner-warn" },
                 h(Icon, { name: "alert", size: 15 }),
@@ -2567,7 +2681,7 @@ window.__ModuleLoader__.load({
         );
       };
 
-      // ── 弹窗 1：「预设说明」（DSH 0.3.0-rc.1 已核对） ──
+      // ── 弹窗 1：「预设说明」（DSH 0.4.0-alpha.1 已核对） ──
       const renderVariablesModal = () => {
         if (!showVariablesModal) return null;
 
@@ -2582,7 +2696,7 @@ window.__ModuleLoader__.load({
 
         const runtimeContextTags = [
           "当前工作目录（working-directory-context）",
-          "当前执行宿主（tool-exec-host）",
+          "当前执行宿主（exec-host）",
           "当前时间与时区（time-context）",
           "沙箱与审批策略（sandbox / approval）",
           "子代理身份与调用深度",
@@ -2606,7 +2720,7 @@ window.__ModuleLoader__.load({
               h("div", null,
                 h("h3", { style: { margin: 0, fontSize: "16px", fontWeight: 650 } }, "预设说明（模板变量、注入机制与压缩）"),
                 h("p", { style: { margin: "3px 0 0", fontSize: "12px", color: "var(--dsh-pe-muted)" } },
-                  "已按 DeepSeek Harness 0.3.0-rc.1 源码核对。"),
+                  "已按 DeepSeek Harness 0.4.0-alpha.1 源码核对。"),
               ),
               h("button", {
                 type: "button",
