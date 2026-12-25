@@ -60,6 +60,7 @@ const requiredFiles = [
   "package/lib/core.js",
   "package/lib/tools.js",
   "package/lib/team-plugin.js",
+  "package/lib/identity-plugin.js",
   "package/locale/zh.json",
   "package/locale/en.json",
   "package/README.md",

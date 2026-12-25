@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Preset Editor",
-    "description": "Visually author main presets and subagent-only presets (dedicated Subagent Presets tab, hidden in chat picker), request-level context prefill, preset-scoped fixed subagent teams & shared task board, auto-linked subagent multi-model usage guide, model bindings, and folder defaults.",
+    "description": "Visually author main presets and subagent-only presets (dedicated Subagent Presets tab, hidden in chat picker), 7 per-preset built-in prompt filters, live assembled context preview, request-level context prefill, preset-scoped fixed subagent teams & shared task board, auto-linked subagent multi-model usage guide, model bindings, and folder defaults.",
     "detail": "README.en.md"
   },
   "tabs": {

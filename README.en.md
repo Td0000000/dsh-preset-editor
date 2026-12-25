@@ -2,11 +2,11 @@
 
 # dsh-preset-editor
 
-> **Visual Agent Preset Editor, Hidden Subagent-Only Presets, Preset-Scoped Fixed Subagent Teams & Shared Task Board, Request-Level Context Prefill, Per-Preset Model Binding & Folder Defaults for DeepSeek Harness**
+> **Visual Agent Preset Editor, Hidden Subagent-Only Presets, Per-Preset Built-in Prompt Filters, Live Assembled Context Preview, Preset-Scoped Fixed Subagent Teams & Shared Task Board, Request-Level Context Prefill, Per-Preset Model Binding & Folder Defaults for DeepSeek Harness**
 
 [简体中文](README.md) · **English** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/Td0000000/dsh-preset-editor/releases) · [MIT License](LICENSE)
 
-[![Version](https://img.shields.io/badge/version-v1.17.0-2563eb.svg)](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.17.0)
+[![Version](https://img.shields.io/badge/version-v1.20.0-2563eb.svg)](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.20.0)
 [![DSH Support](https://img.shields.io/badge/DSH-0.4.0--alpha.1%2B-0f766e.svg)](#host-compatibility)
 [![License: MIT](https://img.shields.io/badge/license-MIT-4f7cff.svg)](LICENSE)
 [![DSH Web Plugin](https://img.shields.io/badge/DSH-Official%20Standard%20Plugin-8a5cff.svg)](#installation)
@@ -22,6 +22,8 @@
 - **Native Registry Integration**: Every custom preset is registered via `agentPresets.register()`, appearing directly in DSH's official Custom Presets list and the top-right session preset switcher.
 - **Prompt & Tool Composition**: Orchestrate `system` (persona prompt) + `user` / `assistant` (request-level prefill) + localized DSH built-in AI tools, plus read-only inspection of third-party runtime tools.
 - **Live Template Validation**: One-click `+ {{model}}` and `+ {{provider}}` chips with real-time validation matching DSH `dsh-system-prompt` parsing rules (catching unknown names and malformed nested braces).
+- **Per-Preset Built-in Prompt Filters (7 Switches)**: Toggle off DSH's default global system prompt sections (`harness:identity`, `deployment:persona-prefix` when `system` is empty, `behavior:progress-updates`, `context:file-reference`, `ui:deliverable-file-references`, `harness:source`, and `app:web-surface`) per custom/subagent preset with one-click Remove All / Restore Defaults — leaving official built-in presets completely untouched.
+- **Live Assembled Context Preview**: Preview the final assembled `system` prompt, ordered `user`/`assistant` prefill messages, section breakdown, and mounted tool catalog directly from the editor or custom preset cards (`POST /dsh-preset-editor/preview`, custom/subagent presets only).
 
 ### 2. Default Model Bindings & Subagent Multi-Model Usage Guide
 - Dedicated **Default Models** tab grouping **Custom Main Presets**, **Subagent Presets**, and all **Official Built-in Presets** (`standard`, `chat`, `minimal`, `ptc`, `cordis`).
@@ -59,8 +61,8 @@ Restart DeepSeek Harness after installing, then open **Settings → Preset Edito
 
 ### Option 1: Ask Your DSH Agent
 ```text
-Please install Td0000000/dsh-preset-editor (v1.17.0) into my current DSH profile
-using github:Td0000000/dsh-preset-editor (or the local dsh-preset-editor-1.17.0.tgz bundle),
+Please install Td0000000/dsh-preset-editor (v1.20.0) into my current DSH profile
+using github:Td0000000/dsh-preset-editor (or the local dsh-preset-editor-1.20.0.tgz bundle),
 and let me know when application=applied so I can restart DeepSeek Harness.
 ```
 
@@ -70,11 +72,11 @@ and let me know when application=applied so I can restart DeepSeek Harness.
 dsh plugin --profile desktop add github:Td0000000/dsh-preset-editor
 
 # Or install the pre-packed tarball from a local clone
-dsh plugin --profile desktop add "file:C:/path/to/dsh-preset-editor/dsh-preset-editor-1.17.0.tgz"
+dsh plugin --profile desktop add "file:C:/path/to/dsh-preset-editor/dsh-preset-editor-1.20.0.tgz"
 ```
 
 ### Option 3: Offline Bundle or GitHub Release (Official DSH Tarball Layout)
-Use [dsh-preset-editor-1.17.0.tgz](dsh-preset-editor-1.17.0.tgz) from the repository root or download it from [GitHub Releases v1.17.0](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.17.0), then pass it to DSH `plugin_manager` (`install_bundle`) or **Plugins → Add plugin** (validated `package/` root layout with full `package/package.json`, `cordis.patch.yml`, `locale/*.json`, `icon.svg`, and `lib/team-plugin.js`).
+Use [dsh-preset-editor-1.20.0.tgz](dsh-preset-editor-1.20.0.tgz) from the repository root or download it from [GitHub Releases v1.20.0](https://github.com/Td0000000/dsh-preset-editor/releases/tag/v1.20.0), then pass it to DSH `plugin_manager` (`install_bundle`) or **Plugins → Add plugin** (validated `package/` root layout with full `package/package.json`, `cordis.patch.yml`, `locale/*.json`, `icon.svg`, `lib/identity-plugin.js`, and `lib/team-plugin.js`).
 
 ---
 
@@ -82,7 +84,8 @@ Use [dsh-preset-editor-1.17.0.tgz](dsh-preset-editor-1.17.0.tgz) from the reposi
 
 | Plugin Version | `engines.dsh` | `@deepseek-ai/cordis` | Verified Targets |
 | :--- | :--- | :--- | :--- |
-| **`1.17.0`** | `^0.4.0-alpha.1` | `^4.1.0 \|\| ^4.2.0-alpha.3` | DSH `0.4.0-alpha.1` (Cordis `4.2.2-alpha.3`) |
+| **`1.20.0`** | `^0.4.0-alpha.1` | `^4.1.0 \|\| ^4.2.0-alpha.3` | DSH `0.4.0-alpha.1` (Cordis `4.2.2-alpha.3`) |
+| `1.17.0` | `^0.4.0-alpha.1` | `^4.1.0 \|\| ^4.2.0-alpha.3` | DSH `0.4.0-alpha.1` (Cordis `4.2.2-alpha.3`) |
 | `1.16.0` | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` – `0.3.0-rc.1` (Cordis `4.2.0`) |
 | `1.15.0` | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` – `0.3.0-rc.1` (Cordis `4.2.0`) |
 | `1.14.0` | `>=0.2.2-rc.1 <0.4.0-0` | `^4.1.0` | DSH `0.2.2-rc.1` – `0.3.0-rc.1` (Cordis `4.2.0`) |

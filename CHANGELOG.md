@@ -4,6 +4,51 @@ All notable changes to `dsh-preset-editor` are documented in this file.
 
 ---
 
+## [1.20.0] - 2026-12-25
+
+### 新增
+- **补齐全部 7 项 DSH 默认注入系统提示词的预设级过滤开关**（仅影响当前自定义预设 / 子 Agent 预设，不影响官方内置预设）：
+  1. `removeHarnessIdentity`（`harness:identity`）
+  2. `removeDefaultPersona`（`deployment:persona-prefix`，仅在自定义 `system` 留空时生效，屏蔽桌面端默认 `"You are a coding agent powered by the {{model}} model."`，不会覆盖用户自己的非空 `system`）
+  3. `removeProgressUpdates`（`behavior:progress-updates`）
+  4. `removeFileReference`（`context:file-reference`，因 `dsh-file-reference-local` 注册在更近的 `agent.ctx` 上，除同名空段覆盖外额外挂载预设作用域 `system-prompt/assemble` waterfall 监听器置空）
+  5. `removeDeliverableFileReferences`（`ui:deliverable-file-references`）
+  6. `removeHarnessSource`（`harness:source` 系统段 + 运行时上下文）
+  7. `removeWebSurface`（`app:web-surface` 系统段 + 运行时上下文）
+- **编辑页快捷操作与卡片摘要**：在 [client.js](client.js) 的「内置系统提示词过滤」卡片新增 `已过滤 N/7` 计数徽章及「全部移除 / 恢复默认」按钮；预设卡片启用 1–2 项时显示短徽章，启用 3 项及以上时折叠为 `已过滤 N 项内置提示`。
+- **预览增强**：`previewPresetContext()` 在静态降级模式与实时模式下均同步支持上述 7 项开关与 `builtinFilters` 返回字段；`context:file-reference` 动态说明在勾选过滤后自动隐藏。
+
+---
+
+## [1.19.0] - 2026-12-25
+
+### 新增
+- **扩展自定义预设 / 子 Agent 预设内置系统提示词过滤开关**：
+  - 在 [lib/identity-plugin.js](lib/identity-plugin.js) 中与 `removeHarnessIdentity`（`harness:identity`）统一支持：
+    - `removeProgressUpdates`：过滤 `behavior:progress-updates`（同时在 `buildPresetPlugins()` 中跳过挂载 `@deepseek-ai/dsh-progress-updates`），减少「开始前先汇报进度」的工作助理口吻；
+    - `removeHarnessSource`：在当前预设隔离域同时将 `harness:source` 系统段和同名运行时上下文（DSH 源码/安装目录路径）覆盖为空文本，减少非开发场景下的源码语境干扰。
+  - 所有开关仅对当前自定义预设 / 子 Agent 预设生效，完全不影响官方内置预设；字段缺省/为 `false` 时不写入存储，保持向后兼容。
+  - 在 [client.js](client.js) 编辑页升级为「内置系统提示词过滤」三行开关卡片；在预设库 / 子 Agent 预设卡片展示「已去身份句 / 无进度播报 / 无源码提示」徽章；预览弹窗分段明细对三类被过滤段统一标注「已移除（空段）」。
+
+---
+
+## [1.18.0] - 2026-12-25
+
+### 新增
+- **自定义预设与子 Agent 预设级「移除 Harness 默认身份句」开关（`removeHarnessIdentity`）**：
+  - 新增预设作用域子插件 [lib/identity-plugin.js](lib/identity-plugin.js)（导出子路径 `dsh-preset-editor/identity-plugin`），仅在勾选 `removeHarnessIdentity` 的自定义预设 / 子 Agent 预设隔离域内挂载，以空文本覆盖 `harness:identity` 段（不传 `retirement: ""`、不使用 `persona.complete`），从而在不影响官方内置预设和其它工具指引的前提下移除 `"You are an AI agent powered by DeepSeek Harness."`。
+  - 在预设编辑页「提示词与上下文预填充编排」区域新增「移除 Harness 默认身份句」胶囊开关；预设库与子 Agent 预设卡片显示「已去身份句」徽章；字段缺省/为 `false` 时不写入存储，完全向后兼容。
+- **自定义预设最终系统提示词与上下文预填充实时预览（`POST /dsh-preset-editor/preview`）**：
+  - 在编辑页顶部与提示词编排区新增「预览最终上下文 / 查看最终拼接」入口，在自定义预设库与子 Agent 预设卡片新增「预览」按钮（**仅限自定义预设与子 Agent 预设**，后端显式拒绝官方内置预设 ID）。
+  - 在运行中通过 DSH `systemPrompt.assemble()` 组装真实作用域的系统提示词与工具清单（已保存未改动的预设复用已挂载作用域；草稿使用临时隔离 ID 挂载并在 `finally` 中释放且从选择器/名册隐藏；`team-plugin` 预览挂载设置 `previewOnly: true` 不附加会话监听器或自动开启任务板）。
+  - 预览弹窗包含「最终拼接上下文」（含 `system` 与按序紧随其后的 `user`/`assistant` 预填充、复制按钮与运行时动态补充提示）、「系统提示词分段明细」与「已挂载工具清单」三个页签。
+
+### 修复
+- 清理 [lib/index.js](lib/index.js) 中重复注册的 `/dsh-preset-editor/subagent-model-guide` 路由，确保仅注册一次。
+- 更新 `agentHasModelSelectableSubagent()` 与 `installSubagentModelGuide()` 支持无 live Agent 的作用域级组装检查。
+
+---
+
 ## [1.17.0] - 2026-12-24
 
 ### 兼容性修复（DSH `0.4.0-alpha.1`）

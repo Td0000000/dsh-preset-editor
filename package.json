@@ -1,7 +1,7 @@
 {
   "name": "dsh-preset-editor",
-  "version": "1.17.0",
-  "description": "DeepSeek Harness 0.4 visual preset editor: main presets, hidden subagent-only presets (Subagent Presets tab), fixed subagent teams with shared task board & inline member prompts, auto-linked subagent multi-model usage guide, SYS/USER/ASSISTANT prefill, per-preset default models, and folder-based preset switching.",
+  "version": "1.20.0",
+  "description": "DeepSeek Harness 0.4 visual preset editor: main & subagent-only presets, 7 per-preset built-in system prompt filters, live assembled context preview, fixed subagent teams with shared task board & inline member prompts, auto-linked subagent multi-model usage guide, SYS/USER/ASSISTANT prefill, per-preset default models, and folder-based preset switching.",
   "author": {
     "name": "Td0000000",
     "url": "https://github.com/Td0000000"
@@ -19,6 +19,7 @@
   "icon": "./icon.svg",
   "exports": {
     ".": "./lib/index.js",
+    "./identity-plugin": "./lib/identity-plugin.js",
     "./team-plugin": "./lib/team-plugin.js",
     "./client": "./client.js",
     "./package.json": "./package.json",
@@ -39,7 +40,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "lint": "node --check lib/index.js && node --check lib/core.js && node --check lib/tools.js && node --check lib/team-plugin.js && node --check client.js && node --check tools/pack.mjs",
+    "lint": "node --check lib/index.js && node --check lib/core.js && node --check lib/tools.js && node --check lib/team-plugin.js && node --check lib/identity-plugin.js && node --check client.js && node --check tools/pack.mjs",
     "test": "node --test test/*.test.mjs",
     "pack": "node tools/pack.mjs"
   },

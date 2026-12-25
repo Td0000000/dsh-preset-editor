@@ -586,6 +586,61 @@ window.__ModuleLoader__.load({
   color: var(--dsh-pe-muted);
   margin-bottom: 4px;
 }
+.dsh-pe-modal-wide {
+  max-width: 880px;
+}
+.dsh-pe-preview-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.dsh-pe-preview-stat {
+  padding: 9px 12px;
+  border-radius: var(--dsw-radius-md, 8px);
+  background: var(--dsh-pe-platform);
+  border: 1px solid var(--dsh-pe-border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dsh-pe-preview-stat-label {
+  font-size: 11px;
+  color: var(--dsh-pe-dim);
+}
+.dsh-pe-preview-stat-value {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--dsh-pe-ink);
+  font-family: var(--dsh-pe-code);
+}
+.dsh-pe-preview-msg {
+  background: var(--dsh-pe-card-bg);
+  border: 1px solid var(--dsh-pe-card-stroke);
+  border-left-width: 3px;
+  border-radius: var(--dsw-radius-lg, 10px);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dsh-pe-preview-msg.is-system { border-left-color: var(--dsh-pe-info); }
+.dsh-pe-preview-msg.is-user { border-left-color: var(--dsh-pe-success); }
+.dsh-pe-preview-msg.is-assistant { border-left-color: var(--dsh-pe-assistant); }
+.dsh-pe-preview-pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-md, 8px);
+  border: 1px solid var(--dsh-pe-border-soft);
+  background: var(--dsh-pe-platform);
+  color: var(--dsh-pe-ink);
+  font-family: var(--dsh-pe-code);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 360px;
+  overflow-y: auto;
+}
 `;
 
     // 内联 SVG 图标集（避免 emoji 在不同平台渲染杂乱）
@@ -608,6 +663,8 @@ window.__ModuleLoader__.load({
       down: ["M6 9l6 6 6-6"],
       search: ["M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z", "M21 21l-4.35-4.35"],
       layers: ["M12 2L2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5"],
+      eye: ["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"],
+      copy: ["M9 9h10v10H9z", "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"],
     };
 
     function Icon({ name: iconName, size = 14 }) {
@@ -685,6 +742,60 @@ window.__ModuleLoader__.load({
       { key: "user", label: "user", pillClass: "dsh-pe-pill-success" },
       { key: "assistant", label: "assistant", pillClass: "dsh-pe-pill-assistant" },
     ];
+
+    // DSH 0.4.0-alpha.1 默认全局注入（非插件、非工具）且可按自定义预设独立关闭的 7 项系统提示词。
+    const BUILTIN_PROMPT_FILTERS = [
+      {
+        key: "removeHarnessIdentity",
+        section: "harness:identity",
+        title: "移除 Harness 默认身份句",
+        pill: "已去身份句",
+        desc: "隐藏 \"You are an AI agent powered by DeepSeek Harness.\"。",
+      },
+      {
+        key: "removeDefaultPersona",
+        section: "deployment:persona-prefix",
+        title: "移除留空时的默认编程助手人设",
+        pill: "无默认人设",
+        desc: "仅在自定义 system 留空时生效，屏蔽桌面端默认 \"You are a coding agent powered by the {{model}} model.\"；填写了自定义 system 时本就已覆盖。",
+      },
+      {
+        key: "removeProgressUpdates",
+        section: "behavior:progress-updates",
+        title: "移除进度汇报指导",
+        pill: "无进度播报",
+        desc: "不再要求模型在开始与关键节点播报 1–2 句进度更新，减少工作汇报口吻。",
+      },
+      {
+        key: "removeFileReference",
+        section: "context:file-reference",
+        title: "移除 @ 文件引用解析指导",
+        pill: "无@引用指导",
+        desc: "屏蔽解释 @文件路径 / @目录/ 语法的默认提示（通过预设作用域拦截，不影响官方预设）。",
+      },
+      {
+        key: "removeDeliverableFileReferences",
+        section: "ui:deliverable-file-references",
+        title: "移除交付物与文件链接排版指导",
+        pill: "无交付排版",
+        desc: "屏蔽强制绝对路径 Markdown 链接、#L24 行号及附带说明等默认输出排版规范。",
+      },
+      {
+        key: "removeHarnessSource",
+        section: "harness:source",
+        title: "移除 DSH 源码开发上下文",
+        pill: "无源码提示",
+        desc: "屏蔽系统提示词与运行时上下文中的 DSH 源码/安装目录说明，减少开发语境干扰。",
+      },
+      {
+        key: "removeWebSurface",
+        section: "app:web-surface",
+        title: "移除 DSH Web GUI 开发上下文",
+        pill: "无WebGUI提示",
+        desc: "屏蔽系统提示词与运行时上下文中的 Web GUI URL、HMR、pnpm run dev:web 等前端开发说明。",
+      },
+    ];
+    const FILTERABLE_SECTION_NAMES = new Set(BUILTIN_PROMPT_FILTERS.map((f) => f.section));
 
     function formatModelLabel(model) {
       if (!model || !model.provider || !model.model) return "";
@@ -981,6 +1092,15 @@ window.__ModuleLoader__.load({
       const [deleteImpact, setDeleteImpact] = useState(null);
       const [saveConflict, setSaveConflict] = useState(null);
 
+      // 最终上下文拼接预览（仅限自定义预设与子 Agent 预设）
+      const [previewOpen, setPreviewOpen] = useState(false);
+      const [previewLoading, setPreviewLoading] = useState(false);
+      const [previewData, setPreviewData] = useState(null);
+      const [previewError, setPreviewError] = useState("");
+      const [previewTab, setPreviewTab] = useState("assembled");
+      const [previewTarget, setPreviewTarget] = useState(null);
+      const [copiedKey, setCopiedKey] = useState("");
+
       // 目录默认预设
       const [projectDraft, setProjectDraft] = useState(null);
       const [projectInfo, setProjectInfo] = useState(null);
@@ -1017,16 +1137,17 @@ window.__ModuleLoader__.load({
 
       // Esc 关闭弹窗
       useEffect(() => {
-        if (!showToolsModal && !showVariablesModal) return;
+        if (!showToolsModal && !showVariablesModal && !previewOpen) return;
         const onKeyDown = (e) => {
           if (e.key === "Escape") {
             setShowToolsModal(false);
             setShowVariablesModal(false);
+            setPreviewOpen(false);
           }
         };
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
-      }, [showToolsModal, showVariablesModal]);
+      }, [showToolsModal, showVariablesModal, previewOpen]);
 
       const cloneProjectDefaults = (value) => {
         const src = value && typeof value === "object" ? value : {};
@@ -1236,6 +1357,7 @@ window.__ModuleLoader__.load({
           name: "",
           description: "",
           subagentOnly,
+          ...Object.fromEntries(BUILTIN_PROMPT_FILTERS.map((f) => [f.key, false])),
           model: null,
           team: null,
           enabledTools: defaultToolIds.length > 0
@@ -1262,6 +1384,9 @@ window.__ModuleLoader__.load({
         if (!copy.model || typeof copy.model !== "object") copy.model = null;
         if (!copy.team || typeof copy.team !== "object") copy.team = null;
         copy.subagentOnly = copy.subagentOnly === true;
+        for (const f of BUILTIN_PROMPT_FILTERS) {
+          copy[f.key] = copy[f.key] === true;
+        }
         loadModels();
         setReturnTab(fromTab || (view === "subagents" || copy.subagentOnly ? "subagents" : "presets"));
         setExpandedMemberPrompts({});
@@ -1282,15 +1407,15 @@ window.__ModuleLoader__.load({
         setView(returnTab || "presets");
       };
 
-      const submitPreset = (onConflict) => {
-        const idClean = draft.id.trim().toLowerCase();
-        const teamToolEnabled = Array.isArray(draft.enabledTools) && draft.enabledTools.includes("preset-team");
-        const preparedTeam = draft.team
+      const buildDraftPayload = useCallback((src) => {
+        const idClean = String(src?.id || "").trim().toLowerCase();
+        const teamToolEnabled = Array.isArray(src?.enabledTools) && src.enabledTools.includes("preset-team");
+        const preparedTeam = src?.team
           ? {
               enabled: teamToolEnabled,
-              autoEnableBoard: draft.team.autoEnableBoard !== false,
-              mode: draft.team.mode || "on-demand",
-              members: (Array.isArray(draft.team.members) ? draft.team.members : []).map((m) => {
+              autoEnableBoard: src.team.autoEnableBoard !== false,
+              mode: src.team.mode || "on-demand",
+              members: (Array.isArray(src.team.members) ? src.team.members : []).map((m) => {
                 const maxDepthVal =
                   m.maxDepth !== undefined && m.maxDepth !== null && m.maxDepth !== ""
                     ? Number(m.maxDepth)
@@ -1317,24 +1442,88 @@ window.__ModuleLoader__.load({
           : teamToolEnabled
             ? emptyTeamConfig()
             : undefined;
+        return {
+          ...src,
+          id: idClean,
+          subagentOnly: src?.subagentOnly === true,
+          ...Object.fromEntries(BUILTIN_PROMPT_FILTERS.map((f) => [f.key, src?.[f.key] === true])),
+          model: src?.model && src.model.provider && src.model.model
+            ? {
+                provider: src.model.provider,
+                model: src.model.model,
+                ...(src.model.reasoningEffort ? { reasoningEffort: src.model.reasoningEffort } : {}),
+              }
+            : null,
+          ...(preparedTeam ? { team: preparedTeam } : { team: undefined }),
+        };
+      }, []);
+
+      const runContextPreview = useCallback((sourcePreset, options = {}) => {
+        if (!sourcePreset) return;
+        const payload = buildDraftPayload(sourcePreset);
+        setPreviewTarget(options.fromDraft ? "draft" : sourcePreset);
+        setPreviewOpen(true);
+        setPreviewLoading(true);
+        setPreviewError("");
+        setCopiedKey("");
+        if (!options.keepTab) setPreviewTab("assembled");
+
+        fetch("/dsh-preset-editor/preview", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ preset: payload }),
+        })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d && d.ok) {
+              setPreviewData(d);
+            } else {
+              setPreviewData(null);
+              setPreviewError((d && d.error) || "预览请求失败");
+            }
+          })
+          .catch((e) => {
+            setPreviewData(null);
+            setPreviewError("预览请求异常: " + (e && e.message ? e.message : String(e)));
+          })
+          .finally(() => setPreviewLoading(false));
+      }, [buildDraftPayload]);
+
+      const copyTextWithFeedback = useCallback((key, text) => {
+        const value = String(text || "");
+        const markCopied = () => {
+          setCopiedKey(key);
+          setTimeout(() => {
+            setCopiedKey((prev) => (prev === key ? "" : prev));
+          }, 1800);
+        };
+        if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(value).then(markCopied).catch(() => {});
+          return;
+        }
+        try {
+          if (typeof document !== "undefined" && document.createElement && document.body) {
+            const ta = document.createElement("textarea");
+            ta.value = value;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            markCopied();
+          }
+        } catch {}
+      }, []);
+
+      const submitPreset = (onConflict) => {
+        const payload = buildDraftPayload(draft);
         setBusy(true);
         return fetch("/dsh-preset-editor/save", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            preset: {
-              ...draft,
-              id: idClean,
-              subagentOnly: draft.subagentOnly === true,
-              model: draft.model && draft.model.provider && draft.model.model
-                ? {
-                    provider: draft.model.provider,
-                    model: draft.model.model,
-                    ...(draft.model.reasoningEffort ? { reasoningEffort: draft.model.reasoningEffort } : {}),
-                  }
-                : null,
-              ...(preparedTeam ? { team: preparedTeam } : { team: undefined }),
-            },
+            preset: payload,
             onConflict,
           }),
         })
@@ -2163,6 +2352,19 @@ window.__ModuleLoader__.load({
                           p.subagentOnly === true
                             ? h("span", { className: "dsh-pe-pill dsh-pe-pill-assistant" }, "子 Agent 预设")
                             : null,
+                          (() => {
+                            const activeFilters = BUILTIN_PROMPT_FILTERS.filter((f) => p[f.key] === true);
+                            if (activeFilters.length === 0) return null;
+                            if (activeFilters.length <= 2) {
+                              return activeFilters.map((f) =>
+                                h("span", { key: f.key, className: "dsh-pe-pill dsh-pe-pill-success" }, f.pill),
+                              );
+                            }
+                            return h("span", {
+                              className: "dsh-pe-pill dsh-pe-pill-success",
+                              title: activeFilters.map((f) => f.title).join("、"),
+                            }, `已过滤 ${activeFilters.length} 项内置提示`);
+                          })(),
                         ),
                       ),
                       h("span", { className: "dsh-pe-pill dsh-pe-pill-info" },
@@ -2209,6 +2411,12 @@ window.__ModuleLoader__.load({
                           : null,
                       ),
                       h("div", { style: { display: "flex", gap: "4px", alignItems: "center" } },
+                        h("button", {
+                          type: "button",
+                          className: "dsh-pe-btn dsh-pe-btn-xs",
+                          title: "预览最终拼接后的系统提示词与上下文预填充",
+                          onClick: (e) => { e.stopPropagation(); runContextPreview(p); },
+                        }, h(Icon, { name: "eye", size: 11 }), "预览"),
                         h("button", {
                           type: "button",
                           className: "dsh-pe-btn dsh-pe-btn-xs",
@@ -2975,6 +3183,305 @@ window.__ModuleLoader__.load({
         );
       };
 
+      // ── 弹窗 3：「最终上下文预览」（仅自定义预设与子 Agent 预设） ──
+      const renderPreviewModal = () => {
+        if (!previewOpen) return null;
+        const CATEGORY_LABELS = {
+          identity: "身份句",
+          persona: "预设人格",
+          behavior: "行为指导",
+          team: "团队协作",
+          tool: "工具指导",
+          host: "宿主附加",
+        };
+        const data = previewData;
+        const presetMeta = (data && data.preset) || {};
+        const stats = (data && data.stats) || {};
+        const resolved = (data && data.resolvedModel) || null;
+        const sourceLabel =
+          resolved && resolved.source === "preset"
+            ? "预设绑定模型"
+            : resolved && resolved.source === "global-default"
+            ? "全局默认模型"
+            : "占位符";
+
+        const fullCopyText = data
+          ? (data.assembledMessages || [])
+              .map((m) => `[${String(m.role || "").toUpperCase()} — ${m.label}]\n${m.text}`)
+              .join("\n\n---\n\n")
+          : "";
+
+        const refreshPreview = () => {
+          if (previewTarget === "draft" && draft) {
+            runContextPreview(draft, { fromDraft: true, keepTab: true });
+          } else if (previewTarget && previewTarget !== "draft") {
+            runContextPreview(previewTarget, { keepTab: true });
+          }
+        };
+
+        return h("div", {
+          className: "dsh-pe-modal-overlay",
+          onClick: () => setPreviewOpen(false),
+        },
+          h("div", {
+            className: "dsh-pe-modal dsh-pe-modal-wide",
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-label": "最终上下文预览",
+            onClick: (e) => e.stopPropagation(),
+          },
+            h("div", { className: "dsh-pe-modal-head" },
+              h("div", { style: { minWidth: 0, flex: 1 } },
+                h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                  h("h3", { style: { margin: 0, fontSize: "16px", fontWeight: 650 } }, "最终上下文预览"),
+                  presetMeta.name
+                    ? h("span", { style: { fontSize: "13px", color: "var(--dsh-pe-muted)" } }, presetMeta.name)
+                    : null,
+                  presetMeta.subagentOnly
+                    ? h("span", { className: "dsh-pe-pill dsh-pe-pill-assistant" }, "子 Agent 预设")
+                    : h("span", { className: "dsh-pe-pill dsh-pe-pill-info" }, "自定义预设"),
+                  data
+                    ? (data.harnessIdentityActive
+                        ? h("span", { className: "dsh-pe-pill dsh-pe-pill-warn" }, "保留 Harness 身份句")
+                        : h("span", { className: "dsh-pe-pill dsh-pe-pill-success" }, "已移除 Harness 身份句"))
+                    : null,
+                  data
+                    ? h("span", { className: "dsh-pe-pill" },
+                        data.mode === "live"
+                          ? (data.usedCachedScope ? "实时 DSH 组装（已缓存）" : "实时 DSH 组装")
+                          : "静态降级预览")
+                    : null,
+                ),
+                resolved
+                  ? h("p", { style: { margin: "4px 0 0", fontSize: "12px", color: "var(--dsh-pe-muted)" } },
+                      `模板变量插值依据（${sourceLabel}）：`,
+                      h("code", { className: "dsh-pe-code-pill" }, `{{provider}}=${resolved.provider}`),
+                      " ",
+                      h("code", { className: "dsh-pe-code-pill" }, `{{model}}=${resolved.model}`))
+                  : null,
+              ),
+              h("div", { style: { display: "flex", gap: "6px", alignItems: "center", flexShrink: 0 } },
+                h("button", {
+                  type: "button",
+                  className: "dsh-pe-btn dsh-pe-btn-xs",
+                  disabled: previewLoading,
+                  onClick: refreshPreview,
+                }, h(Icon, { name: "refresh", size: 12 }), previewLoading ? "组装中…" : "刷新"),
+                data && fullCopyText
+                  ? h("button", {
+                      type: "button",
+                      className: "dsh-pe-btn dsh-pe-btn-xs",
+                      onClick: () => copyTextWithFeedback("all", fullCopyText),
+                    }, h(Icon, { name: copiedKey === "all" ? "check" : "copy", size: 12 }),
+                      copiedKey === "all" ? "已复制" : "复制完整上下文")
+                  : null,
+                h("button", {
+                  type: "button",
+                  className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-ghost",
+                  onClick: () => setPreviewOpen(false),
+                }, h(Icon, { name: "close", size: 15 })),
+              ),
+            ),
+
+            h("div", { className: "dsh-pe-modal-body" },
+              previewLoading
+                ? h("div", { className: "dsh-pe-banner dsh-pe-banner-info" },
+                    h(Icon, { name: "refresh", size: 15 }),
+                    h("span", null, "正在按当前勾选的工具与提示词临时组装 DSH 系统提示词…"))
+                : null,
+
+              previewError
+                ? h("div", { className: "dsh-pe-banner dsh-pe-banner-error" },
+                    h(Icon, { name: "alert", size: 15 }),
+                    h("span", null, previewError))
+                : null,
+
+              data && Array.isArray(data.warnings) && data.warnings.length > 0
+                ? h("div", { className: "dsh-pe-banner dsh-pe-banner-warn" },
+                    h(Icon, { name: "alert", size: 15 }),
+                    h("div", { style: { display: "flex", flexDirection: "column", gap: "3px" } },
+                      data.warnings.map((w, i) => h("span", { key: i }, w))))
+                : null,
+
+              data
+                ? h("div", { className: "dsh-pe-preview-stats" },
+                    h("div", { className: "dsh-pe-preview-stat" },
+                      h("span", { className: "dsh-pe-preview-stat-label" }, "系统提示词"),
+                      h("span", { className: "dsh-pe-preview-stat-value" },
+                        `${stats.systemChars || 0} 字符 · ${stats.activeSectionCount || 0} 段`)),
+                    h("div", { className: "dsh-pe-preview-stat" },
+                      h("span", { className: "dsh-pe-preview-stat-label" }, "上下文预填充"),
+                      h("span", { className: "dsh-pe-preview-stat-value" },
+                        `${stats.prefillCount || 0} 条 · ${stats.prefillChars || 0} 字符`)),
+                    h("div", { className: "dsh-pe-preview-stat" },
+                      h("span", { className: "dsh-pe-preview-stat-label" }, "已挂载工具"),
+                      h("span", { className: "dsh-pe-preview-stat-value" }, `${stats.toolCount || 0} 个`)),
+                    h("div", { className: "dsh-pe-preview-stat" },
+                      h("span", { className: "dsh-pe-preview-stat-label" }, "harness:identity"),
+                      h("span", {
+                        className: "dsh-pe-preview-stat-value",
+                        style: { color: data.harnessIdentityActive ? "var(--dsh-pe-warn-label)" : "var(--dsh-pe-success)" },
+                      }, data.harnessIdentityActive ? "生效中" : "已移除")),
+                  )
+                : null,
+
+              data
+                ? h("div", { className: "dsh-pe-tabs", role: "tablist", "aria-label": "预览视图切换" },
+                    h("button", {
+                      type: "button",
+                      role: "tab",
+                      "aria-selected": previewTab === "assembled",
+                      className: "dsh-pe-tab" + (previewTab === "assembled" ? " is-active" : ""),
+                      onClick: () => setPreviewTab("assembled"),
+                    }, "最终拼接上下文"),
+                    h("button", {
+                      type: "button",
+                      role: "tab",
+                      "aria-selected": previewTab === "sections",
+                      className: "dsh-pe-tab" + (previewTab === "sections" ? " is-active" : ""),
+                      onClick: () => setPreviewTab("sections"),
+                    },
+                      "系统提示词分段明细",
+                      h("span", { className: "dsh-pe-tab-count" }, `${stats.activeSectionCount || 0}/${stats.sectionCount || 0}`)),
+                    h("button", {
+                      type: "button",
+                      role: "tab",
+                      "aria-selected": previewTab === "tools",
+                      className: "dsh-pe-tab" + (previewTab === "tools" ? " is-active" : ""),
+                      onClick: () => setPreviewTab("tools"),
+                    },
+                      "已挂载工具清单",
+                      h("span", { className: "dsh-pe-tab-count" }, String(stats.toolCount || 0))),
+                  )
+                : null,
+
+              data && previewTab === "assembled"
+                ? h("div", { style: { display: "flex", flexDirection: "column", gap: "12px" } },
+                    (data.assembledMessages || []).length === 0
+                      ? h("div", { className: "dsh-pe-banner" },
+                          h("span", null, "当前预设没有任何非空的系统提示词或上下文预填充内容。"))
+                      : (data.assembledMessages || []).map((msg, idx) => {
+                          const roleCls = msg.role === "user" ? "is-user" : msg.role === "assistant" ? "is-assistant" : "is-system";
+                          const pillCls = msg.role === "user" ? "dsh-pe-pill-success" : msg.role === "assistant" ? "dsh-pe-pill-assistant" : "dsh-pe-pill-info";
+                          const copyId = `msg-${idx}`;
+                          return h("div", { key: copyId, className: "dsh-pe-preview-msg " + roleCls },
+                            h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                              h("div", { style: { display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap" } },
+                                h("span", { className: "dsh-pe-pill " + pillCls }, String(msg.role || "").toUpperCase()),
+                                h("span", { style: { fontSize: "12.5px", fontWeight: 600, color: "var(--dsh-pe-ink)" } }, msg.label),
+                              ),
+                              h("div", { style: { display: "flex", alignItems: "center", gap: "8px" } },
+                                h("span", { className: "dsh-pe-mono", style: { fontSize: "11px", color: "var(--dsh-pe-dim)" } }, `${msg.charCount} 字符`),
+                                h("button", {
+                                  type: "button",
+                                  className: "dsh-pe-btn dsh-pe-btn-xs",
+                                  onClick: () => copyTextWithFeedback(copyId, msg.text),
+                                }, h(Icon, { name: copiedKey === copyId ? "check" : "copy", size: 11 }),
+                                  copiedKey === copyId ? "已复制" : "复制"),
+                              ),
+                            ),
+                            h("pre", { className: "dsh-pe-preview-pre" }, msg.text),
+                          );
+                        }),
+
+                    (data.prefillMessages || []).length === 0
+                      ? h("div", { style: { fontSize: "12px", color: "var(--dsh-pe-dim)", padding: "2px 4px" } },
+                          "当前预设未配置启用的 user / assistant 上下文预填充。")
+                      : null,
+
+                    (data.contexts || []).length > 0
+                      ? h("div", { className: "dsh-pe-card", style: { padding: "12px 14px", gap: "8px" } },
+                          h("div", { className: "dsh-pe-section-title", style: { fontSize: "13px" } }, "静态运行时上下文块"),
+                          data.contexts.map((c) =>
+                            h("div", { key: c.name, style: { display: "flex", flexDirection: "column", gap: "4px" } },
+                              h("span", { className: "dsh-pe-code-pill", style: { alignSelf: "flex-start" } }, c.name),
+                              h("pre", { className: "dsh-pe-preview-pre", style: { maxHeight: "160px" } }, c.text),
+                            )),
+                        )
+                      : null,
+
+                    (data.runtimeDynamicNotes || []).length > 0
+                      ? h("div", { className: "dsh-pe-card", style: { padding: "12px 14px", gap: "8px" } },
+                          h("div", { className: "dsh-pe-section-title", style: { fontSize: "13px" } },
+                            "运行时动态补充（会话启动后按工作目录与状态追加）"),
+                          h("div", { style: { display: "flex", flexDirection: "column", gap: "6px", fontSize: "12px", color: "var(--dsh-pe-muted)", lineHeight: 1.55 } },
+                            data.runtimeDynamicNotes.map((note) =>
+                              h("div", { key: note.name },
+                                h("code", { className: "dsh-pe-code-pill", style: { marginRight: "6px" } }, note.name),
+                                h("strong", { style: { color: "var(--dsh-pe-ink)", marginRight: "4px" } }, note.label + "："),
+                                note.detail))),
+                        )
+                      : null,
+                  )
+                : null,
+
+              data && previewTab === "sections"
+                ? h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+                    (data.sections || []).map((sec) => {
+                      const isFilterable = FILTERABLE_SECTION_NAMES.has(sec.name);
+                      const catLabel = CATEGORY_LABELS[sec.category] || sec.category || "其他";
+                      return h("div", {
+                        key: sec.name,
+                        className: "dsh-pe-card",
+                        style: {
+                          padding: "12px 14px",
+                          gap: "8px",
+                          opacity: sec.active ? 1 : 0.72,
+                        },
+                      },
+                        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                          h("div", { style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                            h("code", { className: "dsh-pe-code-pill", style: { color: "var(--dsh-pe-ink)", fontWeight: 600 } }, sec.name),
+                            h("span", { className: "dsh-pe-pill" }, `order ${sec.order}`),
+                            h("span", { className: "dsh-pe-pill dsh-pe-pill-info" }, catLabel),
+                            sec.active
+                              ? h("span", { className: "dsh-pe-pill dsh-pe-pill-success" }, "生效")
+                              : h("span", { className: "dsh-pe-pill " + (isFilterable ? "dsh-pe-pill-success" : "") },
+                                  isFilterable ? "已移除（空段）" : "空段"),
+                          ),
+                          h("span", { className: "dsh-pe-mono", style: { fontSize: "11px", color: "var(--dsh-pe-dim)" } }, `${sec.charCount} 字符`),
+                        ),
+                        sec.active
+                          ? h("pre", { className: "dsh-pe-preview-pre", style: { maxHeight: "220px" } }, sec.text)
+                          : h("div", { style: { fontSize: "12px", color: "var(--dsh-pe-dim)" } },
+                              isFilterable
+                                ? "已由 dsh-preset-editor/identity-plugin 在当前预设隔离域覆盖为空文本，不会发送给模型。"
+                                : "此段当前求值为空，渲染时自动忽略。"),
+                      );
+                    }),
+                  )
+                : null,
+
+              data && previewTab === "tools"
+                ? h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
+                    (data.tools || []).length === 0
+                      ? h("div", { className: "dsh-pe-banner" },
+                          h("span", null, "当前预览未检测到已挂载工具（或处于静态降级预览模式）。"))
+                      : (data.tools || []).map((t) =>
+                          h("div", {
+                            key: t.name,
+                            className: "dsh-pe-card",
+                            style: { padding: "10px 12px", gap: "4px" },
+                          },
+                            h("code", { className: "dsh-pe-mono", style: { fontSize: "12.5px", fontWeight: 650, color: "var(--dsh-pe-info)" } }, t.name),
+                            t.description
+                              ? h("div", { style: { fontSize: "12px", color: "var(--dsh-pe-muted)", lineHeight: 1.5 } }, t.description)
+                              : null,
+                          )),
+                  )
+                : null,
+            ),
+
+            h("div", { className: "dsh-pe-modal-foot" },
+              h("span", { style: { fontSize: "12px", color: "var(--dsh-pe-dim)" } },
+                "仅对自定义预设与子 Agent 预设生效，官方内置预设不受影响。"),
+              h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-primary", onClick: () => setPreviewOpen(false) },
+                "关闭"),
+            ),
+          ),
+        );
+      };
+
       // ── 聚焦编辑 / 新建视图 ──
       const renderEditOrCreateView = () => {
         if (!draft) return null;
@@ -3017,6 +3524,11 @@ window.__ModuleLoader__.load({
             ),
 
             h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+              h("button", {
+                type: "button",
+                className: "dsh-pe-btn dsh-pe-btn-sm",
+                onClick: () => runContextPreview(draft, { fromDraft: true }),
+              }, h(Icon, { name: "eye", size: 13 }), "预览最终上下文"),
               h("button", {
                 type: "button",
                 className: "dsh-pe-btn dsh-pe-btn-sm",
@@ -3604,12 +4116,79 @@ window.__ModuleLoader__.load({
                 h("div", { className: "dsh-pe-section-sub", style: { marginTop: "2px" } },
                   "第 #1 条固定为启用的 system（支持 {{model}} / {{provider}}）；user 与 assistant 每次主对话紧跟 system 之后实时注入，不进日志且不会被压缩。"),
               ),
-              h("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
+              h("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" } },
+                h("button", {
+                  type: "button",
+                  className: "dsh-pe-btn dsh-pe-btn-xs",
+                  onClick: () => runContextPreview(draft, { fromDraft: true }),
+                }, h(Icon, { name: "eye", size: 12 }), "查看最终拼接"),
                 h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs", onClick: () => addEntry("system") }, "+ system"),
                 h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs", onClick: () => addEntry("user") }, "+ user"),
                 h("button", { type: "button", className: "dsh-pe-btn dsh-pe-btn-xs", onClick: () => addEntry("assistant") }, "+ assistant"),
               ),
             ),
+
+            (() => {
+              const filteredCount = BUILTIN_PROMPT_FILTERS.filter((f) => draft[f.key] === true).length;
+              const setAllFilters = (enabled) => {
+                setDraft((prev) => ({
+                  ...prev,
+                  ...Object.fromEntries(BUILTIN_PROMPT_FILTERS.map((f) => [f.key, enabled])),
+                }));
+              };
+              return h("div", { className: "dsh-pe-card", style: { padding: "12px 15px", gap: "10px" } },
+                h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                  h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } },
+                    h("span", { style: { fontSize: "13px", fontWeight: 650, color: "var(--dsh-pe-ink)" } }, "内置系统提示词过滤"),
+                    h("span", { className: "dsh-pe-pill " + (filteredCount > 0 ? "dsh-pe-pill-success" : "") },
+                      `已过滤 ${filteredCount}/${BUILTIN_PROMPT_FILTERS.length}`),
+                    h("span", { className: "dsh-pe-pill dsh-pe-pill-info" }, "仅当前自定义预设 / 子 Agent 预设生效，不影响官方内置预设"),
+                  ),
+                  h("div", { style: { display: "flex", gap: "6px", flexWrap: "wrap" } },
+                    h("button", {
+                      type: "button",
+                      className: "dsh-pe-btn dsh-pe-btn-xs",
+                      disabled: filteredCount === BUILTIN_PROMPT_FILTERS.length,
+                      onClick: () => setAllFilters(true),
+                    }, "全部移除"),
+                    h("button", {
+                      type: "button",
+                      className: "dsh-pe-btn dsh-pe-btn-xs dsh-pe-btn-ghost",
+                      disabled: filteredCount === 0,
+                      onClick: () => setAllFilters(false),
+                    }, "恢复默认"),
+                  ),
+                ),
+                BUILTIN_PROMPT_FILTERS.map((item, rowIdx) =>
+                  h("div", {
+                    key: item.key,
+                    style: {
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "12px",
+                      flexWrap: "wrap",
+                      ...(rowIdx > 0
+                        ? { paddingTop: "10px", borderTop: "1px solid var(--dsh-pe-border-soft)" }
+                        : {}),
+                    },
+                  },
+                    h("div", { style: { flex: 1, minWidth: "240px" } },
+                      h("div", { style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" } },
+                        h("span", { style: { fontSize: "12.5px", fontWeight: 600, color: "var(--dsh-pe-ink)" } }, item.title),
+                        h("code", { className: "dsh-pe-code-pill" }, item.section),
+                      ),
+                      h("div", { className: "dsh-pe-section-sub", style: { marginTop: "2px" } }, item.desc),
+                    ),
+                    h(CapsuleSwitch, {
+                      checked: draft[item.key] === true,
+                      label: draft[item.key] === true ? "已移除" : "保留默认",
+                      onChange: (val) => updateDraftField(item.key, val),
+                    }),
+                  ),
+                ),
+              );
+            })(),
 
             draft.entries.map((entry, idx) => {
               const isFirst = idx === 0;
@@ -3762,6 +4341,7 @@ window.__ModuleLoader__.load({
           : renderEditOrCreateView(),
         renderToolsModal(),
         renderVariablesModal(),
+        renderPreviewModal(),
       );
     }
 
